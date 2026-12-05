@@ -31,6 +31,10 @@
 #include "src/pc/gfx/color_conversion.h"
 #include "src/pc/gfx/texture_conversion.h"
 
+#if N3DS_DEBUG
+#define printf(...) do {} while(0)
+#endif
+
 #define VERTEX_BUFFER_NUM_UNITS (256 * 1024) // 1MB
 #define VERTEX_BUFFER_NUM_BYTES (VERTEX_BUFFER_NUM_UNITS * EMU64_STRIDE_UNIT_SIZE) // 1MB
 #define MAX_TEXTURES 4096

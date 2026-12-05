@@ -8,6 +8,8 @@
 #include "n3ds_hid.h"
 #include "src/pc/pc_macros.h"
 
+#define N3DS_DEBUG 0
+
 typedef enum
 {
     N3DS_SCREEN_NONE   = 0,
