@@ -31,7 +31,7 @@
 #include "src/pc/gfx/color_conversion.h"
 #include "src/pc/gfx/texture_conversion.h"
 
-#if N3DS_DEBUG
+#if !N3DS_DEBUG
 #define printf(...) do {} while(0)
 #endif
 
