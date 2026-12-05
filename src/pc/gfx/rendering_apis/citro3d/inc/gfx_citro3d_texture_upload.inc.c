@@ -3,8 +3,7 @@
  * This just simplifies gfx_citro3d_emulator.c a bit.
  */
 
-#define MAX_VRAM_TEX 256
-#define VRAM_POOL_SIZE KIB_TO_BYTE(MAX_VRAM_TEX * 2) // 2KiB per-texture seems like a good match for vanilla
+#define VRAM_POOL_SIZE KIB_TO_BYTE(MAX_VRAM_TEXTURES * 2) // 2KiB per-texture seems like a good match for vanilla
 #define VRAM_TEX_ALIGNMENT_BYTES 8
 
 static ALIGNED(32) union RGBA32 tex_conversion_buffer[16 * 1024]; // For converting textures between formats
@@ -26,19 +25,41 @@ static ALIGNED(32) union RGBA32 tex_scaling_buffer[16 * 1024];    // For padding
 
 typedef struct
 {
-    void* vram_pool_base;                    // Base pointer as returned by vramAlloc
-    void* vram_pool_offset;                  // Current position within the data pool
-    size_t num_vram_tex;                     // Number of currently allocated VRAM textures
-    size_t data_size;                        // Total number of bytes allocated to textures, including padding
-    TexHandle* vram_textures[MAX_VRAM_TEX];  // Array of TexHandles present in VRAM, used to optimize deallocation
-} VramAllocationPool;
+    void* vram_pool_base;                                   // Base pointer as returned by vramAlloc
+    void* vram_pool_offset;                                 // Current position within the data pool
+    size_t data_size;                                       // Total number of bytes allocated to textures, including padding
+    uint16_t num_vram_tex;                                  // Number of currently allocated VRAM textures
+    uint8_t num_textures_to_upload;                         // Number of textures to upload to VRAM this frame
+    TexHandle* upload_queue[MAX_TEXTURE_UPLOADS_PER_FRAME]; // Textures to upload this frame, must directly precede vram_textures
+    TexHandle* vram_textures[MAX_VRAM_TEXTURES];            // Array of TexHandles present in VRAM, used to optimize deallocation
+} VramTexturePool;
 
-VramAllocationPool vram_texture_pool;
+static VramTexturePool vram_texture_pool;
 
-COLD static void internal_citro3d_init_vram_texture_pools()
+static inline void internal_citro3d_submit_texture_for_vram_upload(TexHandle* tex)
 {
-    VramAllocationPool* p = &vram_texture_pool;
+    VramTexturePool* p = &vram_texture_pool;
     
+    if (UNLIKELY(p->num_textures_to_upload + tex->load_status < MAX_TEXTURE_UPLOADS_PER_FRAME))
+    {
+        p->upload_queue[p->num_textures_to_upload++] = tex;
+        tex->load_status = TEX_FCRAM_ENQUEUED;
+    }
+}
+
+COLD static void internal_citro3d_init_texture_pools()
+{
+    VramTexturePool* p = &vram_texture_pool;
+
+    // Set all VRAM pointers to real values
+    TexHandle** cur = &p->upload_queue[0];
+    TexHandle** end = &p->vram_textures[MAX_VRAM_TEXTURES];
+
+    do
+        *cur = &texture_pool[0];
+    while (++cur < end);
+    
+    // Allocate the VRAM pool
     if (!(p->vram_pool_base = p->vram_pool_offset = vramAlloc(VRAM_POOL_SIZE)))
     {
         printf("Failed to allocate VRAM pool of %luKiB\nVRAM textures have been disabled\n", BYTE_TO_KIB(VRAM_POOL_SIZE));
@@ -53,56 +74,58 @@ COLD static void internal_citro3d_init_vram_texture_pools()
  */
 COLD static void internal_citro3d_upload_textures_to_vram()
 {
-    VramAllocationPool* p = &vram_texture_pool;
+    VramTexturePool* p = &vram_texture_pool;
     size_t data_size_to_upload = 0;
 
     // Sum up size of all textures
-    for (size_t i = 0; i < num_textures_to_upload_to_vram; i++)
+    for (size_t i = 0; i < p->num_textures_to_upload; i++)
     {
-        data_size_to_upload += ROUND_UP(VRAM_TEX_ALIGNMENT_BYTES, texture_upload_queue[i]->c3d_tex.size);
+        data_size_to_upload += ROUND_UP(VRAM_TEX_ALIGNMENT_BYTES, p->upload_queue[i]->c3d_tex.size);
     }
 
     // If we have slots available and VRAM space, upload all textures
-    if (p->num_vram_tex + num_textures_to_upload_to_vram < MAX_VRAM_TEX &&  p->data_size + data_size_to_upload <= VRAM_POOL_SIZE)
+    if (p->num_vram_tex + p->num_textures_to_upload < MAX_VRAM_TEXTURES && p->data_size + data_size_to_upload <= VRAM_POOL_SIZE)
     {
         p->data_size += data_size_to_upload;
-        for (size_t i = 0; i < num_textures_to_upload_to_vram; i++)
-        {
-            TexHandle* handle = texture_upload_queue[i];
 
-            handle->c3d_tex.data = p->vram_pool_offset;
+        // Local copies to avoid reloads
+        typeof(p->num_vram_tex) num_vram_tex = p->num_vram_tex;
+        typeof(p->vram_pool_offset) vram_pool_offset = p->vram_pool_offset;
+
+        for (size_t i = 0; i < p->num_textures_to_upload; i++)
+        {
+            TexHandle* handle = p->upload_queue[i];
+
+            handle->c3d_tex.data = vram_pool_offset;
             handle->load_status = TEX_VRAM;
             
-            p->vram_textures[p->num_vram_tex++] = handle;
-            p->vram_pool_offset += ROUND_UP(VRAM_TEX_ALIGNMENT_BYTES, handle->c3d_tex.size);
+            p->vram_textures[num_vram_tex++] = handle;
+            vram_pool_offset += ROUND_UP(VRAM_TEX_ALIGNMENT_BYTES, handle->c3d_tex.size);
 
             C3D_TexUpload(&handle->c3d_tex, handle->addr_fcram);
-            C3D_TexFlush(&handle->c3d_tex);
+            // C3D_TexFlush(&handle->c3d_tex); // Technically not required for VRAM
         }
+        p->num_vram_tex = num_vram_tex;
+        p->vram_pool_offset = vram_pool_offset;
     }
 
     // If our pool is full, clear it and the queue
     else
     {
-        // Clear pool
-        for (size_t i = 0; i < p->num_vram_tex; i++)
-        {
-            TexHandle* handle = p->vram_textures[i];
+        // Clear pool and upload queue (~50us for 256)
+        TexHandle** cur = &p->upload_queue[0];
+        TexHandle** end = &p->vram_textures[p->num_vram_tex];
+        do {
+            TexHandle* handle = *cur;
             handle->c3d_tex.data = handle->addr_fcram;
             handle->load_status = TEX_FCRAM;
-        }
-
-        // Clear upload queue
-        for (size_t i = 0; i < num_textures_to_upload_to_vram; i++)
-        {
-            texture_upload_queue[i]->load_status = TEX_FCRAM;
-        }
+        } while (++cur < end);
 
         p->num_vram_tex = p->data_size = 0;
         p->vram_pool_offset = p->vram_pool_base;
     }
 
-    num_textures_to_upload_to_vram = 0;
+    p->num_textures_to_upload = 0;
 }
 
 /**
@@ -117,31 +140,29 @@ COLD static void internal_citro3d_upload_texture_common(void* data, struct Textu
 
     ctx.current_texture->scale.s =   input_size.width  / (float) output_size.width;
     ctx.current_texture->scale.t = -(input_size.height / (float) output_size.height);
+    CTX_NOTIFY(CTX_CURRENT_TEXTURE);
 
     switch (handle->load_status)
     {
         case TEX_VRAM:
             tex->data = handle->addr_fcram; // Swap back to FCRAM. We'll leave a hole in the VRAM pool, but that's OK.
+        case TEX_FCRAM_ENQUEUED:
         case TEX_FCRAM:
             C3D_TexDelete(tex);             // Delete FCRAM texture because the size might be different
-        case TEX_UNINITIALIZED:
-            break;
     }
 
     if (C3D_TexInit(tex, output_size.width, output_size.height, format))
     {
-        C3D_TexUpload(tex, data);
-        C3D_TexFlush(tex);
         handle->addr_fcram = tex->data;
         handle->load_status = TEX_FCRAM;
+        C3D_TexUpload(tex, data);
+        // C3D_TexFlush(tex); // Not technically required because we flush all of linear mem
     }
     else
     {
+        // handle->c3d_tex.data = NULL; // C3D sets this via malloc
         printf("Tex init failed! Size: %d, %d\n", (int) output_size.width, (int) output_size.height);
-        handle->load_status = TEX_UNINITIALIZED;
     }
-
-    CTX_NOTIFY(CTX_CURRENT_TEXTURE);
 }
 
 // --------------- API functions ---------------

@@ -47,6 +47,7 @@ typedef enum
     
     CTX_VERTEX_LOAD_ENABLE_LIGHTING = CTX_SHADER,
     CTX_VERTEX_LOAD_CONFIG_UNIF     = CTX_VERTEX_LOAD_NUM_LIGHTS | CTX_VERTEX_LOAD_TEXGEN | CTX_VERTEX_LOAD_TEXTURE_SCALE,
+    CTX_TEXTURE_ALL                 = (CTX_TEXTURE_1 << 1) - 1,
     CTX_ALL                         = (CTX_SHADER_INPUT_MAPPING << 1) - 1
 } ContextFlags;
 
@@ -127,7 +128,7 @@ static inline void gfx_citro3d_update_context(RenderContext* ctx)
         if (flags & CTX_TEXTURE(i))
         {
             TexHandle* tex = ctx->gpu_textures[i];
-            // if (tex->load_status != TEX_UNINITIALIZED) // Disabling this isn't kosher but c'mon
+            // if (tex->c3d_tex.data != NULL) // Check if initialized. Not really required.
                 C3D_TexBind(i, &tex->c3d_tex);
         }
     }

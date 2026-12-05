@@ -24,7 +24,7 @@ struct n3ds_shader_vbo_info {
         has_texture  : 1,
         has_color    : 1,
         has_normals  : 1;
-   uint8_t stride;
+   uint8_t stride; // Number of u32s, not bytes
    struct n3ds_attribute_data attributes;
 };
 

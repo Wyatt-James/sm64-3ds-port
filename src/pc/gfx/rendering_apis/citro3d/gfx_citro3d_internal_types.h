@@ -8,6 +8,8 @@
 #include <stddef.h>
 #include <stdbool.h>
 
+#include "gfx_citro3d_constants.h"
+
 #include "src/pc/n3ds/libctru_inc.h"
 #include "src/pc/n3ds/c3d_inc.h"
 
@@ -106,11 +108,12 @@ union f32x2
     double f64;
 };
 
+// TEX_FCRAM must be the only value < MAX_TEXTURE_UPLOADS_PER_FRAME and must be 0
 typedef enum
 {
-    TEX_UNINITIALIZED,  // Not yet uploaded, or upload failed
-    TEX_FCRAM,          // Uploaded to FCRAM only
-    TEX_VRAM,           // Uploaded to both FCRAM and VRAM
+    TEX_FCRAM          = 0,                             // Uploaded to FCRAM only
+    TEX_FCRAM_ENQUEUED = MAX_TEXTURE_UPLOADS_PER_FRAME, // Uploaded to FCRAM only but queued for upload to VRAM
+    TEX_VRAM,                                           // Uploaded to both FCRAM and VRAM
 } TexLoadStatus;
 
 typedef struct

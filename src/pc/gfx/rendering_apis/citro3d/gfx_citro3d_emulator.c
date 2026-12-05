@@ -5,6 +5,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 
+#include "gfx_citro3d_constants.h"
 #include "gfx_citro3d_emulator.h"
 #include "gfx_citro3d_alt.h"
 #include "gfx_citro3d_screens.h"
@@ -35,12 +36,7 @@
 #define printf(...) do {} while(0)
 #endif
 
-#define VERTEX_BUFFER_NUM_UNITS (256 * 1024) // 1MB
-#define VERTEX_BUFFER_NUM_BYTES (VERTEX_BUFFER_NUM_UNITS * EMU64_STRIDE_UNIT_SIZE) // 1MB
-#define MAX_TEXTURES 4096
-#define MAX_ASYNC_TEXTURE_COPIES_PER_FRAME 4
-#define MAX_VERTEX_BUFFERS  EMU64_NUM_VERTEX_FORMATS
-#define MAX_COLOR_COMBINERS 64
+#define VERTEX_BUFFER_NUM_BYTES (VERTEX_BUFFER_NUM_VERTS * EMU64_STRIDE_UNIT_SIZE) // 1MB
 
 #define OPT_ON 1
 #define OPT_SELECTABLE 2
@@ -61,7 +57,7 @@
 #define FORCE_OPTIMIZATIONS           false // If enabled, optimizations are forced ON, unless ENABLE_OPTIMIZATIONS is false.
 
 #else
-prevent compile // Invalid OPTIMIZATION_SETTING
+#error Invalid OPTIMIZATION_SETTING
 #endif
 
 #define CTX_NOTIFY(flag_)   FLAG_SET(ctx.flags, flag_)
@@ -93,7 +89,7 @@ typedef struct
 static size_t num_rejected_draw_calls;
 
 // If we run out, returns pool[0]
-static VertexBuffer vertex_buffers[MAX_VERTEX_BUFFERS];
+static VertexBuffer vertex_buffers[EMU64_NUM_VERTEX_FORMATS];
 static uint8_t num_vertex_buffers;
 
 // Position is assumed to always be present
@@ -105,9 +101,7 @@ static uint8_t num_color_combiners;
 
 // If we run out, wraps to 0.
 static TexHandle texture_pool[MAX_TEXTURES];
-static uint32_t api_texture_index;
-static uint8_t num_textures_to_upload_to_vram;
-static TexHandle* texture_upload_queue[MAX_ASYNC_TEXTURE_COPIES_PER_FRAME];
+static uint16_t api_texture_index;
 
 // Miscellaneous stuff
 static struct FogCache fog_cache;
@@ -146,8 +140,9 @@ static void internal_citro3d_recalculate_stereo_matrices();
 static void internal_citro3d_update_3d_slider();
 static void internal_citro3d_init_rendering_state();
 static void internal_citro3d_load_default_texture();
+static void internal_citro3d_init_texture_pools();
+static void internal_citro3d_submit_texture_for_vram_upload(TexHandle* handle);
 static void internal_citro3d_upload_textures_to_vram();
-static void internal_citro3d_init_vram_texture_pools();
 
 // --------------- Internal-use functions ---------------
 
@@ -337,10 +332,7 @@ void gfx_rapi_select_texture(int tex_slot, uint32_t texture_id)
     ctx.current_texture = ctx.gpu_textures[tex_slot] = tex;
     CTX_NOTIFY(CTX_TEXTURE(tex_slot) | CTX_CURRENT_TEXTURE);
     
-    if (UNLIKELY(tex->load_status == TEX_FCRAM && num_textures_to_upload_to_vram < MAX_ASYNC_TEXTURE_COPIES_PER_FRAME))
-    {
-        texture_upload_queue[num_textures_to_upload_to_vram++] = tex;
-    }
+    internal_citro3d_submit_texture_for_vram_upload(tex);
 }
 
 void gfx_rapi_set_sampler_parameters(int tex_slot, bool linear_filter, uint32_t clamp_mode_s, uint32_t clamp_mode_t)
@@ -656,6 +648,7 @@ COLD static void internal_citro3d_load_default_texture()
 COLD void gfx_citro3d_emulator_init(void)
 {
     internal_citro3d_init_rendering_state();
+    internal_citro3d_init_texture_pools();
 
     for (size_t i = 0; i < ARRAY_COUNT(shader_program_pool); i++)
         internal_citro3d_create_new_shader((i << 1) | EMU64_VBO_POSITION);
@@ -664,9 +657,6 @@ COLD void gfx_citro3d_emulator_init(void)
     internal_citro3d_select_color_combiner(&color_combiner_pool[gfx_rapi_lookup_or_create_color_combiner(DEFAULT_CC_ID)]);
     internal_citro3d_select_shader(); // Must be done here because it may need to allocate a shader.
     internal_citro3d_load_default_texture();
-    
-    if (g3dsConfig.vram_textures)
-        internal_citro3d_init_vram_texture_pools();
 
     // Initialize constant uniforms
     C3DW_FVUnifSetArray(GPU_VERTEX_SHADER, EMU64_CONST_ULOC_texture_const_1, (float*) &emu64_const_uniform_defaults.texture_const_1);
@@ -753,7 +743,7 @@ COLD static void internal_citro3d_update_3d_slider()
 // Allocates and configures a new vertex buffer
 COLD static VertexBuffer* internal_citro3d_setup_vertex_buffer(const struct n3ds_shader_vbo_info* vbo_info, C3D_AttrInfo attr_info)
 {
-    if (num_vertex_buffers == MAX_VERTEX_BUFFERS) {
+    if (num_vertex_buffers == EMU64_NUM_VERTEX_FORMATS) {
         printf("Error: too many vertex buffers! (%d)\n", num_vertex_buffers + 1);
         return NULL;
     }
@@ -764,7 +754,7 @@ COLD static VertexBuffer* internal_citro3d_setup_vertex_buffer(const struct n3ds
     vb->ptr = linearAlloc(VERTEX_BUFFER_NUM_BYTES);
     vb->ptr2 = linearAlloc(VERTEX_BUFFER_NUM_BYTES);
     vb->num_verts = 0;
-    vb->max_verts = (VERTEX_BUFFER_NUM_UNITS / vb->vbo_info->stride) / 3 * 3;
+    vb->max_verts = (VERTEX_BUFFER_NUM_VERTS / vb->vbo_info->stride) / 3 * 3;
 
     if (vb->ptr == NULL || vb->ptr2 == NULL) {
         printf("Error: failed to allocate vertex buffer\n");

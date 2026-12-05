@@ -1,0 +1,7 @@
+#pragma once
+
+#define VERTEX_BUFFER_NUM_VERTS (256 * 1024) // 1MB (each unit is 4 bytes)
+#define MAX_TEXTURES 4096
+#define MAX_VRAM_TEXTURES 256
+#define MAX_TEXTURE_UPLOADS_PER_FRAME 4
+#define MAX_COLOR_COMBINERS 64
