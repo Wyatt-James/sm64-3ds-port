@@ -148,7 +148,10 @@ COLD static void internal_citro3d_upload_texture_common(void* data, struct Textu
             tex->data = handle->addr_fcram; // Swap back to FCRAM. We'll leave a hole in the VRAM pool, but that's OK.
         case TEX_FCRAM_ENQUEUED:
         case TEX_FCRAM:
-            C3D_TexDelete(tex);             // Delete FCRAM texture because the size might be different
+            C3D_TexDelete(tex);             // Delete FCRAM texture because the size might be different. Passing uninitialized C3D_Tex is ok.
+            break;
+        default:
+            UNREACHABLE;                    // Simply do not
     }
 
     if (C3D_TexInit(tex, output_size.width, output_size.height, format))
