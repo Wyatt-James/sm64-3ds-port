@@ -52,12 +52,12 @@ typedef struct
 
 typedef struct
 {
-    bool use_env_color;
-    Emu64ShaderFeatures shader_features;
+    C3D_TexEnv texenv; // Sent to GPU
     ColorCombinerId cc_id;
     ShaderInputMapping c3d_shader_input_mapping; // Sent to GPU
-    C3D_TexEnv texenv; // Sent to GPU
     uint32_t cc_mapping_identifier; // Used to improve performance
+    bool use_env_color;
+    Emu64ShaderFeatures shader_features;
     struct CCFeatures cc_features;
 } ColorCombiner;
 
