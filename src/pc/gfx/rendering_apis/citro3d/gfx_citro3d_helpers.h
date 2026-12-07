@@ -106,5 +106,5 @@ void citro3d_helpers_free_shader(ShaderProgram* prog);
 // Loads a T3X texture into the given C3D_Tex.
 bool citro3d_helpers_load_t3x_texture(C3D_Tex* tex, C3D_TexCube* cube, const void* data, size_t size);
 
-// Initializes a color combinr.
+// Initializes a color combiner.
 void citro3d_helpers_init_cc(ColorCombiner* cc, ColorCombinerId cc_id);

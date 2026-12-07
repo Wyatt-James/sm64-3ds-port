@@ -35,13 +35,13 @@ static inline void C3DW_FVUnifSetRGBA(GPU_SHADER_TYPE type, int id, union RGBA32
     C3D_FVUnifSet(type, id, r, g, b, a);
 }
 
-// Sets a C3D float uniform from an RGBA32 union, but sets Alpha to 0. Scales by 1/255.
+// Sets a C3D float uniform from an RGBA32 union but leaves Alpha unchanged. Scales by 1/255.
 static inline void C3DW_FVUnifSetRGB(GPU_SHADER_TYPE type, int id, union RGBA32 color)
 {
-    float r = color.r / 255.0f,
-          g = color.g / 255.0f,
-          b = color.b / 255.0f;
-    C3D_FVUnifSet(type, id, r, g, b, 0);
+    C3D_FVec* vec = C3D_FVUnifWritePtr(type, id, 1);
+    vec->x = color.r / 255.0f;
+    vec->y = color.g / 255.0f;
+    vec->z = color.b / 255.0f;
 }
 
 static inline void C3DW_DepthMap(bool zmode_decal)

@@ -99,8 +99,8 @@ static inline void gfx_citro3d_update_context(RenderContext* ctx)
         // Configure TEV
         if (UNLIKELY(cc->cc_features.num_inputs > 1))
         {
-            C3D_SetTexEnv(0, &ctx->two_color_texenv);
             C3D_SetTexEnv(1, &cc->texenv);
+            C3D_SetTexEnv(0, &ctx->two_color_texenv);
         } else {
             C3D_SetTexEnv(0, &cc->texenv);
             C3D_TexEnvInit(C3D_GetTexEnv(1));
@@ -110,9 +110,10 @@ static inline void gfx_citro3d_update_context(RenderContext* ctx)
     if (flags & CTX_SHADER)
     {
         ShaderProgram* prg = ctx->shader_program;
+        VertexBuffer* vb = prg->vertex_buffer;
         C3D_BindProgram(&prg->pica_shader_program);
-        C3D_SetAttrInfo(&prg->vertex_buffer->attr_info);
-        C3D_SetBufInfo(&prg->vertex_buffer->buf_info);
+        C3D_SetAttrInfo(&vb->attr_info);
+        C3D_SetBufInfo(&vb->buf_info);
     }
 
     if (flags & CTX_SHADER_INPUT_MAPPING)
