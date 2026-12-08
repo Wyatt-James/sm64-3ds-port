@@ -776,9 +776,9 @@ static void gfx_update_deferred_state()
 
         granular_log_time(6); // gfx_update_deferred_state
 
-        const size_t cc_index = gfx_rapi_lookup_or_create_color_combiner(shader_state.cc_id);
-        gfx_rapi_color_combiner_get_info(cc_index, &shader_state.num_inputs, shader_state.used_textures.bools);
-        gfx_rapi_select_color_combiner(cc_index);
+        ColorCombiner_t* cc = gfx_rapi_lookup_or_create_color_combiner(shader_state.cc_id);
+        gfx_rapi_color_combiner_get_info(cc, &shader_state.num_inputs, shader_state.used_textures.bools);
+        gfx_rapi_select_color_combiner(cc);
     }
 
     if (UNLIKELY(rendering_state.prim_color.u32 != rdp.prim_color.u32)) {

@@ -46,7 +46,9 @@
 
 // Types to be defined by the implementation
 #if GFX_RAPI_COLOR_COMBINER == GFX_DISABLE
-typedef ShaderProgram ShaderProgram_t;
+typedef struct ShaderProgram ShaderProgram_t;
+#else
+typedef struct ColorCombiner ColorCombiner_t;
 #endif
 
 // Mandatory functions
@@ -135,9 +137,9 @@ void                    gfx_rapi_set_texture_settings             (int16_t upper
 
 // Optional feature: GPU color combiner
 #if GFX_RAPI_COLOR_COMBINER == GFX_ENABLE
-void                    gfx_rapi_select_color_combiner            (size_t cc_index);                                              // Selects a color combiner by index. Bounds checks are not enforced. If the current CC is already loaded, does nothing.
-size_t                  gfx_rapi_lookup_or_create_color_combiner  (ColorCombinerId cc_id);                                        // Looks up or creates a color combiner from the given CCID.
-void                    gfx_rapi_color_combiner_get_info          (size_t cc_index, uint8_t *num_inputs, bool used_textures[2]);  // Returns some info about the current color combiner.
+void                    gfx_rapi_select_color_combiner            (ColorCombiner_t* cc);                                              // Selects a color combiner. If the current CC is already loaded, does nothing.
+ColorCombiner_t*        gfx_rapi_lookup_or_create_color_combiner  (ColorCombinerId cc_id);                                            // Looks up or creates a color combiner from the given CCID.
+void                    gfx_rapi_color_combiner_get_info          (ColorCombiner_t* cc, uint8_t *num_inputs, bool used_textures[2]);  // Returns some info about the given color combiner.
 
 void                    gfx_rapi_set_cc_prim_color                (uint32_t color);                                               // Sets the GPU prim color. This is global across color combiners.
 void                    gfx_rapi_set_cc_env_color                 (uint32_t color);                                               // Sets the GPU env color. This is global across color combiners.

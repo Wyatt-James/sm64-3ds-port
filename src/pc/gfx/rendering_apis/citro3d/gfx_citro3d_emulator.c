@@ -97,7 +97,7 @@ static ShaderProgram shader_program_pool[EMU64_VBO_PERMUTATIONS >> 1];
 
 // If we run out, wraps to 0.
 static ColorCombiner color_combiner_pool[MAX_COLOR_COMBINERS];
-static uint8_t num_color_combiners;
+static uint8_t num_color_combiners; // Assumed never 0 after init
 
 // If we run out, wraps to 0.
 static TexHandle texture_pool[MAX_TEXTURES];
@@ -134,7 +134,7 @@ static RenderContext ctx;
 static VertexBuffer* internal_citro3d_setup_vertex_buffer(const struct n3ds_shader_vbo_info* vbo_info, C3D_AttrInfo attr_info);
 static VertexBuffer* internal_citro3d_lookup_or_create_vertex_buffer(const struct n3ds_shader_vbo_info* vbo_info, C3D_AttrInfo attr_info);
 static ShaderProgram* internal_citro3d_create_new_shader(Emu64ShaderFeatures shader_features);
-static size_t internal_citro3d_create_color_combiner(ColorCombinerId cc_id);
+static ColorCombiner* internal_citro3d_create_color_combiner(ColorCombinerId cc_id);
 static void internal_citro3d_select_shader();
 static void internal_citro3d_select_color_combiner(ColorCombiner* cc);
 static void internal_citro3d_recalculate_stereo_matrices();
@@ -467,40 +467,38 @@ void gfx_rapi_set_texture_settings(int16_t upper_left_s, int16_t upper_left_t, i
 }
 
 // Initializes a CC and places it in the next available slot. If there are no slots remaining, resets the CC pool.
-static COLD NO_INLINE size_t internal_citro3d_create_color_combiner(ColorCombinerId cc_id)
+static COLD NO_INLINE ColorCombiner* internal_citro3d_create_color_combiner(ColorCombinerId cc_id)
 {
     if (UNLIKELY(num_color_combiners >= MAX_COLOR_COMBINERS))
         num_color_combiners = 0;
 
-    size_t cc_index = num_color_combiners++;
+    ColorCombiner* cc = &color_combiner_pool[num_color_combiners++];
     
-    citro3d_helpers_init_cc(&color_combiner_pool[cc_index], cc_id);
-    return cc_index;
+    citro3d_helpers_init_cc(cc, cc_id);
+    return cc;
 }
 
-size_t gfx_rapi_lookup_or_create_color_combiner(ColorCombinerId cc_id)
+ColorCombiner* gfx_rapi_lookup_or_create_color_combiner(ColorCombinerId cc_id)
 {
     // Find existing CC
     ASSUME(num_color_combiners > 0); // Always create one during init
     for (size_t i = 0; i < num_color_combiners; i++) {
         if (color_combiner_pool[i].cc_id == cc_id)
-            return i;
+            return color_combiner_pool + i;
     }
 
     return internal_citro3d_create_color_combiner(cc_id);
 }
 
-void gfx_rapi_color_combiner_get_info(size_t cc_index, uint8_t *num_inputs, bool used_textures[2])
+void gfx_rapi_color_combiner_get_info(ColorCombiner* cc, uint8_t *num_inputs, bool used_textures[2])
 {
-    ColorCombiner* cc = &color_combiner_pool[cc_index];
     *num_inputs = cc->cc_features.num_inputs;
     used_textures[0] = cc->cc_features.used_textures_0;
     used_textures[1] = cc->cc_features.used_textures_1;
 }
 
-void gfx_rapi_select_color_combiner(size_t cc_index)
+void gfx_rapi_select_color_combiner(ColorCombiner* new)
 {
-    ColorCombiner* new = &color_combiner_pool[cc_index];
     ColorCombiner* old = ctx.color_combiner;
 
     // Different CC: load the mappings
@@ -663,7 +661,7 @@ COLD void gfx_citro3d_emulator_init(void)
         internal_citro3d_create_new_shader((i << 1) | EMU64_VBO_POSITION);
 
     ctx.color_combiner = &(ColorCombiner) {.cc_features.num_inputs = ~0};
-    internal_citro3d_select_color_combiner(color_combiner_pool + internal_citro3d_create_color_combiner(DEFAULT_CC_ID));
+    internal_citro3d_select_color_combiner(internal_citro3d_create_color_combiner(DEFAULT_CC_ID));
     num_color_combiners = MAX_COLOR_COMBINERS; // Setting to max will deallocate the default CC once we start
     internal_citro3d_select_shader(); // Must be done here because it may need to allocate a shader.
     internal_citro3d_load_default_texture();

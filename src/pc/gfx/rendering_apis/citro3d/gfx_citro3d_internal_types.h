@@ -50,7 +50,7 @@ typedef struct
           c2_a;
 } ShaderInputMapping;
 
-typedef struct
+typedef struct ColorCombiner
 {
     C3D_TexEnv texenv; // Sent to GPU
     ColorCombinerId cc_id;
