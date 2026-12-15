@@ -50,7 +50,6 @@
 
 enum {
     FLUSH_DRAWRECT,       // Rectangle drawing functions flush immediately
-    FLUSH_BATCH_FULL,     // If the tri batch is full, it must be flushed
     FLUSH_TRI_LOOP_END,   // Tris are flushed at the end of the tri-specific command loop
     NUM_FLUSH_COUNTERS,   // Number of gfx_flush calls to log.
 };
@@ -303,7 +302,7 @@ static struct GfxWindowManagerAPI *gfx_wapi;
 
 static void set_other_mode_h(uint32_t other_mode_h);
 static void set_other_mode_l(uint32_t other_mode_l);
-static void gfx_flush(size_t num_verts, uint8_t flush_id);
+static void gfx_flush(size_t num_tris, uint8_t flush_id, bool direct_draw);
 
 COLD static void shader_state_init(struct ShaderState* ss)
 {
@@ -485,17 +484,21 @@ static void gfx_apply_texgen()
     }
 }
 
-static void gfx_flush(size_t num_verts, UNUSED uint8_t flush_id)
+static void gfx_flush(size_t num_tris, UNUSED uint8_t flush_id, bool direct_draw)
 {
     granular_log_time(0);
 
-    GRANULAR_FLUSH_DO(tris_per_flush[flush_id][flushes[flush_id]] += num_verts / 3);
+    GRANULAR_FLUSH_DO(tris_per_flush[flush_id][flushes[flush_id]] += num_tris);
     GRANULAR_FLUSH_DO(flushes[flush_id]++);
-    gfx_apply_matrices();
-    gfx_apply_lighting();
-    gfx_apply_texgen();
+    if (direct_draw) {
+        gfx_rapi_draw_triangles_direct(num_tris);
+    } else {
+        gfx_apply_matrices(); // Direct draw had to do these before acquiring VBO
+        gfx_apply_lighting();
+        gfx_apply_texgen();
 
-    gfx_rapi_draw_triangles_indirect(tri_batch, num_verts / 3);
+        gfx_rapi_draw_triangles_indirect(tri_batch, num_tris);
+    }
 
     granular_log_time(7); // gfx_flush
 }
@@ -1164,7 +1167,7 @@ static void gfx_draw_rectangle(int32_t ulx, int32_t uly, int32_t lrx, int32_t lr
     tri_batch[4] = &rsp.rect_vertices[2];
     tri_batch[5] = &rsp.rect_vertices[3];
 
-    gfx_flush(6, FLUSH_DRAWRECT);
+    gfx_flush(2, FLUSH_DRAWRECT, false);
 
     rsp.matrix_set = saved_matrix_set;
     
@@ -1325,13 +1328,37 @@ static inline void *seg_addr(uintptr_t w1) {
 #define TRI_LOOP_EXPECT (uint8_t) G_TRI1
 #endif
 
+#if 1 // Theoretically faster version that uses float registers to copy
+#define COPY_VERT(idx_) do {                            \
+    asm("vldm %1, {s0-s3}\n\t"                          \
+        "vstm %0, {s0-s3}\n\t"                          \
+        :: "r" (head), "r" (rsp.loaded_vertices[idx_])  \
+        :"s0", "s1", "s2", "s3", "memory");             \
+    head += vb.stride;                                  \
+} while(0)
+#else // Simple memcpy version
+#define COPY_VERT(idx_) do {                                                                                            \
+    memcpy(ASSUME_ALIGNED(head, ALIGNOF(float)), ASSUME_ALIGNED(rsp.loaded_vertices[idx_], ALIGNOF(Vtx)), sizeof(Vtx)); \
+    head += vb.stride;                                                                                                  \
+} while(0)
+#endif
+
+#define HAS_SPACE(stride_) ((head + (stride_)) < vb.tail)
+
 // Fast loop for processing triangles
 static Gfx* gfx_run_tri_loop(Gfx* cmd)
 {
     // Note: if we allow entering this func without a G_TRI command,
     // this needs to be deferred until we actually flush
     gfx_update_deferred_state();
-    const Vtx** batch_head = &tri_batch[0];
+    gfx_apply_matrices();
+    gfx_apply_lighting();
+    gfx_apply_texgen();
+
+    const VertexBuffer_t vb = gfx_rapi_acquire_vbo();
+    const size_t stride_1tri = vb.stride * 3;
+    float *head = vb.head;
+    size_t num_tris = 0;
 
     for (;;) {
         uint32_t opcode = cmd->words.w0 >> 24;
@@ -1339,9 +1366,8 @@ static Gfx* gfx_run_tri_loop(Gfx* cmd)
 
         switch (EXPECT(opcode, TRI_LOOP_EXPECT)) {
             case (uint8_t)G_TRI1: {
-                if (UNLIKELY((batch_head - tri_batch) + 3U > ARRAY_COUNT(tri_batch))) {
-                    gfx_flush(batch_head - tri_batch, FLUSH_BATCH_FULL);
-                    batch_head = &tri_batch[0];
+                if (UNLIKELY(!HAS_SPACE(stride_1tri))) {
+                    break; // No more triangles
                 }
                 
 #ifdef F3DEX_GBI_2
@@ -1357,18 +1383,17 @@ static Gfx* gfx_run_tri_loop(Gfx* cmd)
                               i2 = C1(8, 8)  / 10,
                               i3 = C1(0, 8)  / 10;
 #endif
-                batch_head[0] = rsp.loaded_vertices[i1];
-                batch_head[1] = rsp.loaded_vertices[i2];
-                batch_head[2] = rsp.loaded_vertices[i3];
-                batch_head += 3;
+                num_tris++;
+                COPY_VERT(i1);
+                COPY_VERT(i2);
+                COPY_VERT(i3);
                 break;
             }
 
 #if defined(F3DEX_GBI) || defined(F3DLP_GBI)
             case (uint8_t)G_TRI2: {
-                if (UNLIKELY((batch_head - tri_batch) + 6U > ARRAY_COUNT(tri_batch))) {
-                    gfx_flush(batch_head - tri_batch, FLUSH_BATCH_FULL);
-                    batch_head = &tri_batch[0];
+                if (UNLIKELY(!HAS_SPACE(stride_1tri * 2))) {
+                    break; // No more triangles
                 }
 
                 const uint8_t i1 = C0(16, 8) / 2,
@@ -1378,13 +1403,13 @@ static Gfx* gfx_run_tri_loop(Gfx* cmd)
                               i5 = C1(8, 8)  / 2,
                               i6 = C1(0, 8)  / 2;
 
-                batch_head[0] = rsp.loaded_vertices[i1];
-                batch_head[1] = rsp.loaded_vertices[i2];
-                batch_head[2] = rsp.loaded_vertices[i3];
-                batch_head[3] = rsp.loaded_vertices[i4];
-                batch_head[4] = rsp.loaded_vertices[i5];
-                batch_head[5] = rsp.loaded_vertices[i6];
-                batch_head += 6;
+                num_tris += 2;
+                COPY_VERT(i1);
+                COPY_VERT(i2);
+                COPY_VERT(i3);
+                COPY_VERT(i4);
+                COPY_VERT(i5);
+                COPY_VERT(i6);
                 break;
             }
 #endif
@@ -1400,7 +1425,7 @@ static Gfx* gfx_run_tri_loop(Gfx* cmd)
             default:
                 // Note: if we allow entering this func without a
                 // G_TRI command, this needs an empty check
-                gfx_flush(batch_head - tri_batch, FLUSH_TRI_LOOP_END);
+                gfx_flush(num_tris, FLUSH_TRI_LOOP_END, true);
                 return cmd;
         }
         cmd++;

@@ -32,6 +32,7 @@
 #define GFX_RAPI_GPU_TEXCOORDS    GFX_ENABLE
 #define GFX_RAPI_COLOR_COMBINER   GFX_ENABLE
 #define GFX_RAPI_POINTER_DRAWING  GFX_ENABLE
+#define GFX_RAPI_DIRECT_DRAWING   GFX_ENABLE
 #else
 #define GFX_RAPI_TEXTURE_FORMATS  GFX_DISABLE
 #define GFX_RAPI_STEREOSCOPIC_3D  GFX_DISABLE
@@ -41,7 +42,8 @@
 #define GFX_RAPI_VERTEX_TEXGEN    GFX_DISABLE
 #define GFX_RAPI_GPU_TEXCOORDS    GFX_DISABLE
 #define GFX_RAPI_COLOR_COMBINER   GFX_DISABLE
-#define GFX_RAPI_POINTER_DRAWING       GFX_DISABLE
+#define GFX_RAPI_POINTER_DRAWING  GFX_DISABLE
+#define GFX_RAPI_DIRECT_DRAWING   GFX_DISABLE
 #endif
 
 // Types to be defined by the implementation
@@ -49,6 +51,15 @@
 typedef struct ShaderProgram ShaderProgram_t;
 #else
 typedef struct ColorCombiner ColorCombiner_t;
+#endif
+
+#if GFX_RAPI_DIRECT_DRAWING == GFX_ENABLE
+typedef struct
+{
+    float* head;   // Pointer to write the next vertex. Naturally aligned.
+    float* tail;   // End of this vertex buffer, exclusive. Use a less-than comparison. Naturally aligned.
+    size_t stride; // Number of floats per-vertex.
+} VertexBuffer_t;
 #endif
 
 // Mandatory functions
@@ -148,5 +159,11 @@ void                    gfx_rapi_set_cc_env_color                 (uint32_t colo
 #if GFX_RAPI_POINTER_DRAWING == GFX_ENABLE
 void                    gfx_rapi_draw_triangles_indirect          (const Vtx** verts, size_t num_tris);                           // Draws the given vertices from an array of pointers
 #endif
+
+#if GFX_RAPI_DIRECT_DRAWING == GFX_ENABLE
+VertexBuffer_t          gfx_rapi_acquire_vbo                      (void);               // Acquires the vertex buffer for direct vertex writing
+void                    gfx_rapi_draw_triangles_direct            (size_t num_tris);    // Renders the vertices already in the Vertex Buffer.
+#endif
+
 
 #endif

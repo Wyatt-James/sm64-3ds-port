@@ -24,6 +24,7 @@ typedef struct
     C3D_BufInfo buf_info;
     C3D_AttrInfo attr_info; // Used to avoid duplicates.
     float *ptr;
+    float *tail;
     size_t num_verts;
     size_t max_verts;
 

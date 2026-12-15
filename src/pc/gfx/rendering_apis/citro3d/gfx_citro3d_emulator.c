@@ -211,6 +211,7 @@ static void internal_citro3d_recalculate_stereo_matrices()
 
 // --------------- API functions ---------------
 
+// WYATT_TODO probably worth it to use self-modifying code here
 static inline void draw_triangles_internal(size_t vb_num_verts, size_t num_verts)
 {
     // Draw
@@ -279,6 +280,31 @@ void gfx_rapi_draw_triangles_indirect(const Vtx** verts, size_t num_tris)
     draw_triangles_internal(vb_num_verts, num_verts);
     vb->num_verts = vb_num_verts + num_verts;
 }
+
+VertexBuffer_t gfx_rapi_acquire_vbo(void)
+{
+    internal_citro3d_select_shader();
+    const VertexBuffer* vb = ctx.shader_program->vertex_buffer;
+
+    return (VertexBuffer_t) {
+        .head = &vb->ptr[vb->num_verts * vb->vbo_info->stride],
+        .tail = vb->tail,
+        .stride = vb->vbo_info->stride,
+    };
+}
+
+void gfx_rapi_draw_triangles_direct(size_t num_tris)
+{
+    gfx_citro3d_update_context(&ctx);
+
+    VertexBuffer* vb = ctx.shader_program->vertex_buffer;
+    size_t num_verts = num_tris * 3;
+    size_t vb_num_verts = vb->num_verts;
+
+    draw_triangles_internal(vb_num_verts, num_verts);
+    vb->num_verts = vb_num_verts + num_verts;
+}
+
 
 // Copies full 32-byte cachelines
 // num_words must not be 0! Will also break if num_words + 7 overflows.
@@ -696,6 +722,7 @@ COLD void gfx_citro3d_emulator_start_frame(void)
         float* tmp = vb->ptr;
         vb->ptr = vb->ptr2;
         vb->ptr2 = tmp;
+        vb->tail = &vb->ptr[vb->max_verts * vb->vbo_info->stride];
 
         __3ds_u32 tmp2 = vb->buf_info.buffers[0].offset;
         vb->buf_info.buffers[0].offset = vb->buf_info_offset2;
