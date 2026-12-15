@@ -9,7 +9,8 @@
 
 #define FAST_SINGLE_MOD(v_, max_) (((v_ >= max_) ? (v_ - max_) : (v_))) // v_ % max_, but only once.
 #define ARR_INDEX_2D(x_, y_, w_) (x_ + (y_ * w_))
-#define U32_AS_FLOAT(v_) (*(float*) &v_)
+#define U32_AS_FLOAT(v_) ((union {float f; int i;}) {.i = v_}.f)
+#define FLOAT_AS_U32(v_) ((union {float f; int i;}) {.f = v_}.i)
 
 typedef struct
 {
@@ -397,8 +398,8 @@ void citro3d_helpers_apply_projection_mtx_preset(C3D_Mtx* mtx)
     Mtx_RotateZ(mtx, 0.75f*M_TAU, false);
 
     // 3DS depth needs a -0.5x scale, and correct the aspect ratio too
-    const uint32_t aspect_ratio_factor = 0x3F4CCCCD;
-    Mtx_Scale(mtx, U32_AS_FLOAT(aspect_ratio_factor), 1.0f, -0.5f);
+    float aspect_ratio_factor = (4.0 / 3.0) * (1.0 / (400.0 / 240.0));
+    Mtx_Scale(mtx, aspect_ratio_factor, 1.0f, -0.5f);
 
     // z = (z + w) * -0.5
     Mtx_Multiply(mtx, mtx, &DEPTH_ADD_W_MTX);
