@@ -196,15 +196,12 @@ static void internal_citro3d_select_color_combiner(ColorCombiner* cc)
 static void internal_citro3d_recalculate_stereo_matrices()
 {
     if (stereo_3d_mode == STEREO_MODE_2D) {
-        Mtx_Identity(&projection_left);
-        citro3d_helpers_apply_projection_mtx_preset(&projection_left);
+        memcpy(&projection_left, &projection_2d, sizeof(C3D_Mtx));
     } else {
-        Mtx_Identity(&projection_left);
-        citro3d_helpers_mtx_stereo_tilt(&projection_left, &projection_left, stereo_3d_mode, -iod_config.z, -iod_config.w, slider_level);
-        citro3d_helpers_apply_projection_mtx_preset(&projection_left);
-
         Mtx_Identity(&projection_right);
-        citro3d_helpers_mtx_stereo_tilt(&projection_right, &projection_right, stereo_3d_mode, iod_config.z, iod_config.w, slider_level);
+        citro3d_helpers_mtx_stereo_tilt(&projection_left,  &projection_right, stereo_3d_mode, -iod_config.z, -iod_config.w, slider_level);
+        citro3d_helpers_mtx_stereo_tilt(&projection_right, &projection_right, stereo_3d_mode,  iod_config.z,  iod_config.w, slider_level);
+        citro3d_helpers_apply_projection_mtx_preset(&projection_left);
         citro3d_helpers_apply_projection_mtx_preset(&projection_right);
     }
 }
@@ -212,8 +209,10 @@ static void internal_citro3d_recalculate_stereo_matrices()
 // --------------- API functions ---------------
 
 // WYATT_TODO probably worth it to use self-modifying code here
-static inline void draw_triangles_internal(size_t vb_num_verts, size_t num_verts)
+static void draw_triangles_internal(size_t vb_num_verts, size_t num_verts)
 {
+    gfx_citro3d_update_context(&ctx);
+
     // Draw
     if (g3dsGfxState.stereo_3d_active)
     {
@@ -263,7 +262,6 @@ static void copy_verts_from_ptrs(const Vtx** verts, size_t num_verts, float* bas
 void gfx_rapi_draw_triangles_indirect(const Vtx** verts, size_t num_tris)
 {
     internal_citro3d_select_shader();
-    gfx_citro3d_update_context(&ctx);
 
     VertexBuffer* vb = ctx.shader_program->vertex_buffer;
     size_t num_verts = num_tris * 3;
@@ -276,9 +274,10 @@ void gfx_rapi_draw_triangles_indirect(const Vtx** verts, size_t num_tris)
         return;
     }
 
+    vb->num_verts = vb_num_verts + num_verts;
+
     copy_verts_from_ptrs(verts, num_verts, vb->ptr + (vb_num_verts * vb_stride), vb->vbo_info->stride); // WYATT_TODO write ASM functions and handle alignment properly
     draw_triangles_internal(vb_num_verts, num_verts);
-    vb->num_verts = vb_num_verts + num_verts;
 }
 
 VertexBuffer_t gfx_rapi_acquire_vbo(void)
@@ -295,14 +294,12 @@ VertexBuffer_t gfx_rapi_acquire_vbo(void)
 
 void gfx_rapi_draw_triangles_direct(size_t num_tris)
 {
-    gfx_citro3d_update_context(&ctx);
-
     VertexBuffer* vb = ctx.shader_program->vertex_buffer;
     size_t num_verts = num_tris * 3;
     size_t vb_num_verts = vb->num_verts;
-
-    draw_triangles_internal(vb_num_verts, num_verts);
     vb->num_verts = vb_num_verts + num_verts;
+    
+    draw_triangles_internal(vb_num_verts, num_verts);
 }
 
 
@@ -332,7 +329,6 @@ COLD NAKED void memcpy32(void *restrict dst, const void *restrict src, size_t nu
 COLD void gfx_rapi_draw_triangles(float buf_vbo[], size_t buf_vbo_num_words, size_t buf_vbo_num_tris)
 {
     internal_citro3d_select_shader(); // Must be done here because it may need to allocate a shader.
-    gfx_citro3d_update_context(&ctx);
 
     VertexBuffer* vb = ctx.shader_program->vertex_buffer;
     float* const vb_ptr = vb->ptr;
@@ -346,11 +342,12 @@ COLD void gfx_rapi_draw_triangles(float buf_vbo[], size_t buf_vbo_num_words, siz
         num_rejected_draw_calls++;
         return;
     }
+    
+    vb->num_verts = vb_num_verts + num_verts;
 
     // Copy verts into the GPU buffer
     memcpy32(vb_head, buf_vbo, buf_vbo_num_words);
     draw_triangles_internal(vb_num_verts, num_verts);
-    vb->num_verts = vb_num_verts + num_verts;
 }
 
 void gfx_rapi_select_texture(int tex_slot, uint32_t texture_id)

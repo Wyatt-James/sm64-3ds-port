@@ -342,7 +342,7 @@ void citro3d_helpers_convert_mtx(C3D_Mtx* restrict out, float sm64_mtx[restrict 
     }
 }
 
-void citro3d_helpers_mtx_stereo_tilt(C3D_Mtx* restrict dst, C3D_Mtx* restrict src, enum Stereoscopic3dMode mode_2d, float z, float w, float strength)
+void citro3d_helpers_mtx_stereo_tilt(C3D_Mtx* dst, C3D_Mtx* src, enum Stereoscopic3dMode mode_2d, float z, float w, float strength)
 {
     /** ********************** Default L/R stereo perspective function with x/y tilt removed **********************
 
@@ -363,6 +363,8 @@ void citro3d_helpers_mtx_stereo_tilt(C3D_Mtx* restrict dst, C3D_Mtx* restrict sr
     mtx->r[2].w = near * far / (near - far); // kills clipping plane
     mtx->r[3].z = isLeftHanded ? 1.0f : -1.0f; // kills fog (viewplane data?)
     ************************************************************************************************************ */
+   dst = ASSUME_ALIGNED(dst, 4);
+   src = ASSUME_ALIGNED(src, 4);
 
     switch (mode_2d) {
         case STEREO_MODE_3D:

@@ -62,7 +62,7 @@ void citro3d_helpers_convert_and_transpose_mtx(C3D_Mtx* restrict out, C3D_Mtx* r
 // Converts an RSP matrix to a C3D matrix. RSP matrices are column-major, while C3D matrices are row-major with each row reversed left-right.
 void citro3d_helpers_convert_mtx(C3D_Mtx* restrict out, float sm64_mtx[restrict 4][4]);
 
-// Applies a stereoscopic tilt to the given C3D_Mtx.
+// Applies a stereoscopic tilt to the given C3D_Mtx. Matrices must be 4-byte aligned or greater.
 void citro3d_helpers_mtx_stereo_tilt(C3D_Mtx* dst, C3D_Mtx* src, enum Stereoscopic3dMode mode_2d, float z, float w, float strength);
 
 // Initializes a projection matrix transform.
