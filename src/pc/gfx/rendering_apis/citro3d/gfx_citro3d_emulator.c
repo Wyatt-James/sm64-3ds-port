@@ -756,20 +756,24 @@ COLD static VertexBuffer* internal_citro3d_setup_vertex_buffer(const struct n3ds
         return NULL;
     }
 
-    VertexBuffer* vb = &vertex_buffers[num_vertex_buffers++];
-    vb->vbo_info = vbo_info;
-    vb->attr_info = attr_info; // Struct copy
-    vb->ptr = linearAlloc(VERTEX_BUFFER_NUM_BYTES);
-    vb->ptr2 = linearAlloc(VERTEX_BUFFER_NUM_BYTES);
-    vb->num_verts = 0;
-    vb->max_verts = (VERTEX_BUFFER_NUM_VERTS / vb->vbo_info->stride) / 3 * 3;
+    float* p1 = linearAlloc(VERTEX_BUFFER_NUM_BYTES);
+    float* p2 = linearAlloc(VERTEX_BUFFER_NUM_BYTES);
 
-    if (vb->ptr == NULL || vb->ptr2 == NULL) {
+    if (p1 == NULL || p2 == NULL) {
         printf("Error: failed to allocate vertex buffer\n");
-        if (vb->ptr  != NULL) linearFree(vb->ptr);
-        if (vb->ptr2 != NULL) linearFree(vb->ptr2);
+        linearFree(p1);
+        linearFree(p2);
         return NULL;
     }
+
+    VertexBuffer* vb = &vertex_buffers[num_vertex_buffers++];
+    vb->ptr = p1;
+    vb->ptr2 = p2;
+    vb->vbo_info = vbo_info;
+    vb->attr_info = attr_info; // Struct copy
+    vb->num_verts = 0;
+    vb->max_verts = (VERTEX_BUFFER_NUM_VERTS / vb->vbo_info->stride) / 3 * 3;
+    vb->tail = &vb->ptr[vb->max_verts * vb->vbo_info->stride];
     
     BufInfo_Init(&vb->buf_info);
     BufInfo_Add(&vb->buf_info, vb->ptr2, vbo_info->stride * EMU64_STRIDE_UNIT_SIZE, attr_info.attrCount, attr_info.permutation);
