@@ -1919,10 +1919,10 @@ index cd9f13c..697921b 100644
          gSPDisplayList(displayListIter++, &intro_seg7_dl_0700B3A0);
          gSPPopMatrix(displayListIter++, G_MTX_MODELVIEW);
 diff --git a/src/pc/gfx/gfx_pc.c b/src/pc/gfx/gfx_pc.c
-index 5b67ea6..5b60c8a 100644
+index 865333b..d4fefdf 100644
 --- a/src/pc/gfx/gfx_pc.c
 +++ b/src/pc/gfx/gfx_pc.c
-@@ -1616,6 +1616,7 @@ static void gfx_sp_reset() {
+@@ -1647,6 +1647,7 @@ static void gfx_sp_reset() {
      PC_METRIC_DO(num_rsp_commands_run = 0);
  }
  
@@ -1930,7 +1930,7 @@ index 5b67ea6..5b60c8a 100644
  COLD void gfx_run(Gfx *commands) {
      gfx_sp_reset();
  
-@@ -1629,7 +1630,7 @@ COLD void gfx_run(Gfx *commands) {
+@@ -1660,7 +1661,7 @@ COLD void gfx_run(Gfx *commands) {
  
      non_granular_log_time(0);
      gfx_run_dl(commands);
@@ -1953,10 +1953,10 @@ index 36f3428..d42d107 100644
  }
  #endif
 diff --git a/src/pc/gfx/rendering_apis/citro3d/gfx_citro3d_main.c b/src/pc/gfx/rendering_apis/citro3d/gfx_citro3d_main.c
-index 86896f6..18865f4 100644
+index c15440f..01e9bf3 100644
 --- a/src/pc/gfx/rendering_apis/citro3d/gfx_citro3d_main.c
 +++ b/src/pc/gfx/rendering_apis/citro3d/gfx_citro3d_main.c
-@@ -20,12 +20,13 @@
+@@ -23,11 +23,13 @@
  #define DEFAULT_GXQUEUE_SIZE 32 // This is the default used by C3D.
  
  #ifdef VERSION_EU
@@ -1968,19 +1968,19 @@ index 86896f6..18865f4 100644
  #endif
  
 +extern bool isInterpFrame;
-USED C3D_GpuCmdBuffer prev_cmd_buffer;
-__3ds_u32 gpuRegs[0x100 / sizeof(__3ds_u32)];
-Result gpuRegResults[ARRAY_COUNT(gpuRegs)];
-bool gpuRegsFetched;
-@@ -57,7 +58,7 @@ void gfx_rapi_end_frame(void)
++
+ USED C3D_GpuCmdBuffer prev_cmd_buffer;
+ __3ds_u32 gpuRegs[0x100 / sizeof(__3ds_u32)];
+ Result gpuRegResults[ARRAY_COUNT(gpuRegs)];
+@@ -147,7 +149,7 @@ void gfx_rapi_end_frame(void)
      n3ds_menu_render();
      profiler_3ds_log_time(0);
      C3D_FrameSync();
 -    profiler_3ds_log_time(4); // VSync
 +    profiler_3ds_log_time(isInterpFrame ? 6 : 4); // VSync
      C3D_FrameEnd(0);
- }
  
+     // Must be after C3D waits for the GX queue.
 diff --git a/src/pc/gfx/windowing_apis/dxgi/gfx_dxgi.cpp b/src/pc/gfx/windowing_apis/dxgi/gfx_dxgi.cpp
 index ed60f17..5ed929f 100644
 --- a/src/pc/gfx/windowing_apis/dxgi/gfx_dxgi.cpp
@@ -2054,7 +2054,7 @@ index 080f390..ed63eda 100644
      Uint32 elapsed = SDL_GetTicks() - last_time;
  
 diff --git a/src/pc/pc_main.c b/src/pc/pc_main.c
-index e81ca7c..cb0c041 100644
+index 906cc89..41711ea 100644
 --- a/src/pc/pc_main.c
 +++ b/src/pc/pc_main.c
 @@ -83,7 +83,27 @@ void send_display_list(struct SPTask *spTask) {
