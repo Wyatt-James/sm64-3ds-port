@@ -208,7 +208,6 @@ static void internal_citro3d_recalculate_stereo_matrices()
 
 // --------------- API functions ---------------
 
-// WYATT_TODO probably worth it to use self-modifying code here
 static void draw_triangles_internal(size_t vb_num_verts, size_t num_verts)
 {
     gfx_citro3d_update_context(&ctx);
