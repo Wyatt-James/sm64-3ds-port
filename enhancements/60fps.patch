@@ -1967,11 +1967,11 @@ index 86896f6..18865f4 100644
 +#define FRAME_RATE 60
  #endif
  
- static ShaderProgram default_program;
 +extern bool isInterpFrame;
- 
- void gfx_rapi_start_frame(void)
- {
+USED C3D_GpuCmdBuffer prev_cmd_buffer;
+__3ds_u32 gpuRegs[0x100 / sizeof(__3ds_u32)];
+Result gpuRegResults[ARRAY_COUNT(gpuRegs)];
+bool gpuRegsFetched;
 @@ -57,7 +58,7 @@ void gfx_rapi_end_frame(void)
      n3ds_menu_render();
      profiler_3ds_log_time(0);
