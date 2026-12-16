@@ -250,11 +250,11 @@ static void copy_verts_from_ptrs(const Vtx** verts, size_t num_verts, float* bas
     // but this is good because cached writes are much cheaper than conditionals inside the loop body.
     // GCC unroll doesn't seem to know that we're copying a multiple of 3 verts so we just manually unroll.
     for (size_t vtx = 0; vtx < num_verts; vtx += 3) {
-        memcpy(ASSUME_ALIGNED(base, ALIGNOF(float)), ASSUME_ALIGNED(verts[vtx], ALIGNOF(Vtx)), sizeof(*verts[vtx]));
+        memcpy(ASSUME_ALIGNED(base, ALIGNOF(float)), ASSUME_ALIGNED(verts[vtx], ALIGNOF(Vtx)), sizeof(Vtx));
         base += stride;
-        memcpy(ASSUME_ALIGNED(base, ALIGNOF(float)), ASSUME_ALIGNED(verts[vtx + 1], ALIGNOF(Vtx)), sizeof(*verts[vtx]));
+        memcpy(ASSUME_ALIGNED(base, ALIGNOF(float)), ASSUME_ALIGNED(verts[vtx + 1], ALIGNOF(Vtx)), sizeof(Vtx));
         base += stride;
-        memcpy(ASSUME_ALIGNED(base, ALIGNOF(float)), ASSUME_ALIGNED(verts[vtx + 2], ALIGNOF(Vtx)), sizeof(*verts[vtx]));
+        memcpy(ASSUME_ALIGNED(base, ALIGNOF(float)), ASSUME_ALIGNED(verts[vtx + 2], ALIGNOF(Vtx)), sizeof(Vtx));
         base += stride;
     }
 }
