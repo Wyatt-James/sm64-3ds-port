@@ -305,7 +305,7 @@ void gfx_rapi_draw_triangles_direct(size_t num_tris)
 // Copies full 32-byte cachelines
 // num_words must not be 0! Will also break if num_words + 7 overflows.
 // If num_words & 3 is not 0, an extra line will be copied
-COLD NAKED void memcpy32(void *restrict dst, const void *restrict src, size_t num_words)
+NAKED void memcpy32(void *restrict dst, const void *restrict src, size_t num_words)
 {
     (void) dst; (void) src; (void) num_words;
     asm volatile (
@@ -565,15 +565,21 @@ void gfx_rapi_set_projection_matrix(float mtx[4][4])
     citro3d_helpers_convert_mtx(&game_matrix_set->game_projection, mtx);
 }
 
+// The preprocessor check prevents corruption if uniforms are wrong
 void gfx_rapi_apply_model_view_matrix(void)
 {
-    C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, EMU64_ULOC_model_view_mtx, &game_matrix_set->model_view);
-    C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, EMU64_ULOC_transposed_model_view_mtx, &game_matrix_set->transposed_model_view);
+#if (EMU64_ULOC_model_view_mtx + 4 == EMU64_ULOC_transposed_model_view_mtx)
+    memcpy32(C3D_FVUnifWritePtr(GPU_VERTEX_SHADER, EMU64_ULOC_model_view_mtx, 8), &game_matrix_set->model_view, 2 * sizeof(C3D_Mtx) / sizeof(float));
+#else
+    memcpy32(C3D_FVUnifWritePtr(GPU_VERTEX_SHADER, EMU64_ULOC_model_view_mtx, 4), &game_matrix_set->model_view, sizeof(C3D_Mtx) / sizeof(float));
+    memcpy32(C3D_FVUnifWritePtr(GPU_VERTEX_SHADER, EMU64_ULOC_transposed_model_view_mtx, 4), &game_matrix_set->transposed_model_view, sizeof(C3D_Mtx) / sizeof(float));
+    #warning EMU64 modelview and transposed modelview matrices are not contiguous! This will reduce performance.
+#endif
 }
 
 void gfx_rapi_apply_projection_matrix(void)
 {
-    C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, EMU64_ULOC_game_projection_mtx, &game_matrix_set->game_projection);
+    memcpy32(C3D_FVUnifWritePtr(GPU_VERTEX_SHADER, EMU64_ULOC_game_projection_mtx, 4), &game_matrix_set->game_projection, sizeof(C3D_Mtx) / sizeof(float));
 }
 
 // --------------- Uncommonly-used Functions ---------------
