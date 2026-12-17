@@ -22,7 +22,6 @@
 #include "gfx_screen_config.h"
 #include "color_formats.h"
 #include "texture_conversion.h"
-#include "src/pc/pc_metrics.h"
 
 #include "src/pc/gfx/rendering_apis/citro3d/gfx_citro3d_emulator.h"
 #include "src/pc/gfx/windowing_apis/3ds/gfx_3ds.h"
@@ -1327,7 +1326,6 @@ static Gfx* gfx_run_tri_loop(Gfx* cmd)
 
     for (;;) {
         uint32_t opcode = cmd->words.w0 >> 24;
-        PC_METRIC_DO(num_rsp_commands_run++);
 
         switch (EXPECT(opcode, TRI_LOOP_EXPECT)) {
             case (uint8_t)G_TRI1: {
@@ -1400,7 +1398,6 @@ static Gfx* gfx_run_tri_loop(Gfx* cmd)
 static void gfx_run_dl(Gfx* cmd) {
     for (;;) {
         uint32_t opcode = cmd->words.w0 >> 24;
-        PC_METRIC_DO(num_rsp_commands_run++);
 
         switch (opcode) {
             // RSP commands:
@@ -1608,8 +1605,6 @@ static void gfx_sp_reset() {
     rsp.num_lights = 2;
     rsp.lights_changed_bitfield = SET_BITS(MAX_LIGHTS);
     rendering_state.last_mv_mtx_addr = rendering_state.last_p_mtx_addr = NULL;
-    
-    PC_METRIC_DO(num_rsp_commands_run = 0);
 }
 
 COLD void gfx_run(Gfx *commands) {
