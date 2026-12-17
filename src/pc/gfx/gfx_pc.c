@@ -517,29 +517,19 @@ static void gfx_set_iod(uint32_t iod)
     if (rendering_state.iod_mode != iod) {
         rendering_state.iod_mode  = iod;
 
-        float z, w;
-        switch(iod) {
-            case IOD_NORMAL :
-                z = 8.0f;
-                w = 16.0f;
-                break;
-            case IOD_GODDARD :
-                z = 0.5f;
-                w = 0.5f;
-                break;
-            case IOD_FILE_SELECT :
-                z = 96.0f;
-                w = 128.0f;
-                break;
-            case IOD_STAR_SELECT :
-                z = 128.0f;
-                w = 76.0f;
-                break;
-            case IOD_CANNON :
-                z = 0.0f;
-                w = -128.0f;
-                break;
-        }
+        // z, w
+        static float lut[IOD_COUNT][2] = {
+            [IOD_NORMAL]        = {  8.0f,   16.0f},
+            [IOD_GODDARD]       = {  0.5f,    0.5f},
+            [IOD_FILE_SELECT]   = { 96.0f,  128.0f},
+            [IOD_STAR_SELECT]   = {128.0f,   76.0f},
+            [IOD_CANNON]        = {  0.0f, -128.0f},
+        };
+        
+        ASSUME(iod < ARRAY_COUNT(lut));
+        float z = lut[iod][0];
+        float w = lut[iod][1];
+
         gfx_rapi_set_iod(z, w);
     }
 }
@@ -1002,6 +992,18 @@ static void gfx_dp_load_tlut(UNUSED uint8_t tile, UNUSED uint32_t high_index) {
     rdp.palette = rdp.texture_to_load.addr;
 }
 
+static inline uint8_t word_size_shift_lut(size_t idx)
+{
+    static const uint8_t lut[] = {
+        [G_IM_SIZ_4b] = 0,
+        [G_IM_SIZ_8b] = 0,
+        [G_IM_SIZ_16b] = 1,
+        [G_IM_SIZ_32b] = 2,
+    };
+    ASSUME(rdp.texture_to_load.siz < ARRAY_COUNT(lut));
+    return lut[idx];
+}
+
 static void gfx_dp_load_block(uint8_t tile, UNUSED uint32_t uls, UNUSED uint32_t ult, uint32_t lrs, UNUSED uint32_t dxt) {
     if (tile == 1) return;
     SUPPORT_CHECK(tile == G_TX_LOADTILE);
@@ -1009,21 +1011,7 @@ static void gfx_dp_load_block(uint8_t tile, UNUSED uint32_t uls, UNUSED uint32_t
     SUPPORT_CHECK(ult == 0);
 
     // The lrs field rather seems to be number of pixels to load
-    uint32_t word_size_shift;
-    switch (rdp.texture_to_load.siz) {
-        case G_IM_SIZ_4b:
-            word_size_shift = 0; // Or -1? It's unused in SM64 anyway.
-            break;
-        case G_IM_SIZ_8b:
-            word_size_shift = 0;
-            break;
-        case G_IM_SIZ_16b:
-            word_size_shift = 1;
-            break;
-        case G_IM_SIZ_32b:
-            word_size_shift = 2;
-            break;
-    }
+    uint32_t word_size_shift = word_size_shift_lut(rdp.texture_to_load.siz);
     uint32_t size_bytes = (lrs + 1) << word_size_shift;
     rdp.loaded_texture[rdp.texture_to_load.tile_number].size_bytes = size_bytes;
     SUPPORT_CHECK(size_bytes <= 4096 && "bug: too big texture");
@@ -1038,21 +1026,7 @@ static void gfx_dp_load_tile(uint8_t tile, uint32_t uls, uint32_t ult, uint32_t 
     SUPPORT_CHECK(uls == 0);
     SUPPORT_CHECK(ult == 0);
 
-    uint32_t word_size_shift;
-    switch (rdp.texture_to_load.siz) {
-        case G_IM_SIZ_4b:
-            word_size_shift = 0;
-            break;
-        case G_IM_SIZ_8b:
-            word_size_shift = 0;
-            break;
-        case G_IM_SIZ_16b:
-            word_size_shift = 1;
-            break;
-        case G_IM_SIZ_32b:
-            word_size_shift = 2;
-            break;
-    }
+    uint32_t word_size_shift = word_size_shift_lut(rdp.texture_to_load.siz);
 
     uint32_t size_bytes = (((lrs >> G_TEXTURE_IMAGE_FRAC) + 1) * ((lrt >> G_TEXTURE_IMAGE_FRAC) + 1)) << word_size_shift;
     rdp.loaded_texture[rdp.texture_to_load.tile_number].size_bytes = size_bytes;

@@ -89,24 +89,21 @@ void gfx_cc_generate_cc(ColorCombinerId cc_id, union CCInputMapping* out_shader_
 
 static uint8_t color_comb_component(uint32_t v)
 {
-    switch (v) {
-        case G_CCMUX_TEXEL0:
-            return CC_TEXEL0;
-        case G_CCMUX_TEXEL1:
-            return CC_TEXEL1;
-        case G_CCMUX_PRIMITIVE:
-            return CC_PRIM;
-        case G_CCMUX_SHADE:
-            return CC_SHADE;
-        case G_CCMUX_ENVIRONMENT:
-            return CC_ENV;
-        case G_CCMUX_TEXEL0_ALPHA:
-            return CC_TEXEL0A;
-        case G_CCMUX_LOD_FRACTION:
-            return CC_LOD;
-        default:
-            return CC_0;
-    }
+    // The rest are CC_0 which is the value 0, so it autofills
+    static const uint8_t lut[1 << 5] = {
+        [G_CCMUX_TEXEL0] = CC_TEXEL0,
+        [G_CCMUX_TEXEL1] = CC_TEXEL1,
+        [G_CCMUX_PRIMITIVE] = CC_PRIM,
+        [G_CCMUX_SHADE] = CC_SHADE,
+        [G_CCMUX_ENVIRONMENT] = CC_ENV,
+        [G_CCMUX_TEXEL0_ALPHA] = CC_TEXEL0A,
+        [G_CCMUX_LOD_FRACTION] = CC_LOD,
+    };
+
+    if (v >= (1 << 5)) // Should be optimized out
+        return CC_0;
+
+    return lut[v];
 }
 
 static inline ColorCombinerId color_combiner_id(ShaderSource a, ShaderSource b, ShaderSource c, ShaderSource d)
