@@ -11,8 +11,6 @@
 #endif
 #include <PR/gbi.h>
 
-#include "src/pc/bit_flag.h"
-
 #include "gfx_pc.h"
 
 #include "src/pc/gfx/gfx_rendering_api.h"
@@ -23,9 +21,7 @@
 #include "color_formats.h"
 #include "texture_conversion.h"
 
-#include "src/pc/gfx/windowing_apis/3ds/gfx_3ds.h"
 #include "src/pc/profiler_3ds.h"
-#include "src/pc/gfx/shader_programs/gfx_n3ds_shprog_emu64.h"
 #include "src/pc/pc_macros.h"
 #include "src/pc/gfx/gfx_3ds_constants.h"
 
