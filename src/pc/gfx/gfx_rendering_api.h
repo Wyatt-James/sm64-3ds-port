@@ -46,6 +46,11 @@
 #define GFX_RAPI_DIRECT_DRAWING   GFX_DISABLE
 #endif
 
+#if GFX_RAPI_VERTEX_MATRICES == GFX_ENABLE
+#define NUM_MATRIX_SETS 8
+#define DEFAULT_MATRIX_SET 0
+#endif
+
 // Types to be defined by the implementation
 #if GFX_RAPI_COLOR_COMBINER == GFX_DISABLE
 typedef struct ShaderProgram ShaderProgram_t;

@@ -23,7 +23,6 @@
 #include "color_formats.h"
 #include "texture_conversion.h"
 
-#include "src/pc/gfx/rendering_apis/citro3d/gfx_citro3d_emulator.h"
 #include "src/pc/gfx/windowing_apis/3ds/gfx_3ds.h"
 #include "src/pc/profiler_3ds.h"
 #include "src/pc/gfx/shader_programs/gfx_n3ds_shprog_emu64.h"
