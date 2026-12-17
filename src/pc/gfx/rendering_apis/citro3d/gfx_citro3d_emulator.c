@@ -309,18 +309,16 @@ NAKED void memcpy32(void *restrict dst, const void *restrict src, size_t num_wor
 {
     (void) dst; (void) src; (void) num_words;
     asm volatile (
-        "    push { r4-r10 }            \n\t"
         "    add r2, r2, #7             \n\t"
         "    lsrs r2, r2, #3            \n\t"
      // "    beq memcpy32_ret           \n\t" // Correctly handle 0
         "memcpy32_loop:                 \n\t"
-        "    ldmia r1!, { r3-r10 }      \n\t"
-        "    pld [r1, #32]              \n\t"
+        "    vldmia r1!, { s0-s7 }      \n\t" // s0-s15 are available
         "    subs r2, r2, #1            \n\t"
-        "    stmia r0!, { r3-r10 }      \n\t"
+        "    pld [r1, #32]              \n\t"
+        "    vstmia r0!, { s0-s7 }      \n\t"
         "    bne memcpy32_loop          \n\t"
         "memcpy32_ret:                  \n\t"
-        "    pop { r4-r10 }             \n\t"
         "    bx lr                      \n\t"
     );
 }
