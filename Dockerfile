@@ -53,13 +53,15 @@ RUN mv ./libctru-wyatt-james-temp/libctru-* ./libctru-wyatt-james
 # Removing this will leave the official devkitPro version installed.
 WORKDIR /tmp/libctru-wyatt-james/libctru
 RUN make install GPUCMD_DISABLE_BOUNDS_CHECKS=1 GPUCMD_ASSUME_WRITES_ALIGNED=1 GPUCMD_INLINE_THRESH=0 GPUCMD_ENABLE_ZERO_PADDING=0 ENABLE_LTO=1 > /docker_logs/make_libctru-wyatt-james.txt
-# RUN make install ARCH="-ggdb3 -march=armv6k -mtune=mpcore -mfloat-abi=hard -mtp=soft" > /docker_logs/make_libctru-wyatt-james.txt
+# RUN make install GPUCMD_DISABLE_BOUNDS_CHECKS=1 GPUCMD_ASSUME_WRITES_ALIGNED=1 GPUCMD_INLINE_THRESH=0 GPUCMD_ENABLE_ZERO_PADDING=0 ENABLE_LTO=1 ARCH="-march=armv6k -mtune=arm1136j-s -mfloat-abi=hard -mtp=soft" > /docker_logs/make_libctru-wyatt-james.txt
+# RUN make install ARCH="-ggdb3 -march=armv6k -mtune=arm1136j-s -mfloat-abi=hard -mtp=soft" > /docker_logs/make_libctru-wyatt-james.txt
 
 # Install wyatt-james's fork of Citro3D. Use the longer line to build with GDB-optimized debug data included.
 # Removing this will leave the official devkitPro version installed.
 # The profiler defaults to off.
 WORKDIR /tmp/citro3d-wyatt-james
 RUN make install GPUCMD_DISABLE_BOUNDS_CHECKS=1 GPUCMD_ASSUME_WRITES_ALIGNED=1 GPUCMD_INLINE_THRESH=0 GPUCMD_ENABLE_ZERO_PADDING=0 ENABLE_PROFILER=0 ENABLE_LTO=1 > /docker_logs/make_citro3d-wyatt-james.txt
+# RUN make install GPUCMD_DISABLE_BOUNDS_CHECKS=1 GPUCMD_ASSUME_WRITES_ALIGNED=1 GPUCMD_INLINE_THRESH=0 GPUCMD_ENABLE_ZERO_PADDING=0 ENABLE_PROFILER=0 ENABLE_LTO=1 ARCH="-march=armv6k -mtune=arm1136j-s -mfloat-abi=hard -mtp=soft" > /docker_logs/make_citro3d-wyatt-james.txt
 # RUN make install ENABLE_PROFILER=0 > /docker_logs/make_citro3d-wyatt-james.txt
 # RUN make install ARCH="-ggdb3 -march=armv6k -mtune=mpcore -mfloat-abi=hard -mtp=soft" > /docker_logs/make_citro3d-wyatt-james.txt
 
