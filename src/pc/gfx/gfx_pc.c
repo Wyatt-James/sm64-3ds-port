@@ -120,6 +120,7 @@ static int flushes[NUM_FLUSH_COUNTERS],              // Read these counters with
 #define TEXFMT_I8     TEX_FORMAT(G_IM_FMT_I,    G_IM_SIZ_8b)  // Unused by SM64
 #define TEXFMT_CI4    TEX_FORMAT(G_IM_FMT_CI,   G_IM_SIZ_4b)  // Unused by SM64
 #define TEXFMT_CI8    TEX_FORMAT(G_IM_FMT_CI,   G_IM_SIZ_8b)  // Unused by SM64
+#define TEXFMT_YUV16  TEX_FORMAT(G_IM_FMT_YUV,  G_IM_SIZ_16b) // Unused by SM64
 
 static float MTX_IDENTITY[4][4] = {{1.0f, 0.0f, 0.0f, 0.0f},
                                    {0.0f, 1.0f, 0.0f, 0.0f},
@@ -229,7 +230,7 @@ struct RDP {
         uint8_t fmt;
         uint8_t siz;
         uint8_t cms, cmt;
-        uint32_t line_size_bytes;
+        uint16_t line_size_bytes; // 12-bit
         union int16x4 texture_settings;
     } texture_tile;
     bool textures_changed[2];
@@ -580,73 +581,52 @@ static bool gfx_texture_cache_lookup(int tile, struct TextureHashmapNode **n, co
     return false;
 }
 
-COLD static void upload_texture_to_rendering_api(int tile) {
+COLD static NO_INLINE void upload_texture_to_rendering_api(int tile)
+{
+    uint8_t fmt = rdp.texture_tile.fmt;
+    uint8_t siz = rdp.texture_tile.siz;
+
+    const uint16_t line_size = rdp.texture_tile.line_size_bytes; // 12-bit
+    const uint32_t tile_size = rdp.loaded_texture[tile].size_bytes;
+    
+    static const uint8_t width_shift[] = {
+        [G_IM_SIZ_4b]  = 0,
+        [G_IM_SIZ_8b]  = 1,
+        [G_IM_SIZ_16b] = 2,
+        [G_IM_SIZ_32b] = 2
+    };
+
+    int width = (uint32_t) (line_size << 1) >> width_shift[siz];
+    int height = ((siz == G_IM_SIZ_32b) ? tile_size >> 1 : tile_size) / line_size;
+
+    const uint8_t* data = rdp.loaded_texture[tile].addr;
+    const uint8_t *palette = rdp.palette;
+
+    static const void* upload_funcs[] = {
+        [TEXFMT_RGBA32] = gfx_rapi_upload_texture_rgba32,
+        [TEXFMT_RGBA16] = gfx_rapi_upload_texture_rgba16,
+        [TEXFMT_IA4]    = gfx_rapi_upload_texture_ia4,
+        [TEXFMT_IA8]    = gfx_rapi_upload_texture_ia8,
+        [TEXFMT_IA16]   = gfx_rapi_upload_texture_ia16,
+        [TEXFMT_I4]     = gfx_rapi_upload_texture_i4,     // Unused by SM64
+        [TEXFMT_I8]     = gfx_rapi_upload_texture_i8,     // Unused by SM64
+        [TEXFMT_CI4]    = gfx_rapi_upload_texture_ci4,    // Unused by SM64
+        [TEXFMT_CI8]    = gfx_rapi_upload_texture_ci8,    // Unused by SM64
+        [TEXFMT_YUV16]  = gfx_rapi_upload_texture_yuv16,  // Unused by SM64
+    };
+
+    void (*func) (const uint8_t *, int, int, const uint8_t*) = upload_funcs[TEX_FORMAT(fmt, siz)];
+    func(data, width, height, palette); //! Technically not ok because of different callsigs
+}
+
+static void lookup_or_upload_texture(int tile) {
     uint8_t fmt = rdp.texture_tile.fmt;
     uint8_t siz = rdp.texture_tile.siz;
 
     if (gfx_texture_cache_lookup(tile, &rendering_state.textures[tile], rdp.loaded_texture[tile].addr, fmt, siz))
         return;
 
-    uint32_t line_size = rdp.texture_tile.line_size_bytes,
-             tile_size = rdp.loaded_texture[tile].size_bytes;
-
-    int width, height;
-
-    switch (siz) {
-        case G_IM_SIZ_32b:
-            width = line_size / 2;
-            height = (tile_size / 2) / line_size;
-            break;
-        case G_IM_SIZ_16b:
-            width = line_size / 2;
-            height = tile_size / line_size;
-            break;
-        case G_IM_SIZ_8b:
-            width = line_size;
-            height = tile_size / line_size;
-            break;
-        case G_IM_SIZ_4b:
-            width = line_size * 2;
-            height = tile_size / line_size;
-            break;
-        default:
-            abort();
-    }
-
-    const uint8_t* data = rdp.loaded_texture[tile].addr;
-    const uint8_t *palette = rdp.palette;
-
-    switch (TEX_FORMAT(fmt, siz)) {
-        case TEXFMT_RGBA32:
-            gfx_rapi_upload_texture_rgba32(data, width, height); // Unused by SM64
-            break;
-        case TEXFMT_RGBA16:
-            gfx_rapi_upload_texture_rgba16(data, width, height);
-            break;
-        case TEXFMT_IA4:
-            gfx_rapi_upload_texture_ia4(data, width, height); // Used by text only
-            break;
-        case TEXFMT_IA8:
-            gfx_rapi_upload_texture_ia8(data, width, height);
-            break;
-        case TEXFMT_IA16:
-            gfx_rapi_upload_texture_ia16(data, width, height);
-            break;
-        case TEXFMT_I4:
-            gfx_rapi_upload_texture_i4(data, width, height); // Unused by SM64
-            break;
-        case TEXFMT_I8:
-            gfx_rapi_upload_texture_i8(data, width, height); // Unused by SM64
-            break;
-        case TEXFMT_CI4:
-            gfx_rapi_upload_texture_ci4(data, palette, width, height); // Unused by SM64
-            break;
-        case TEXFMT_CI8:
-            gfx_rapi_upload_texture_ci8(data, palette, width, height); // Unused by SM64
-            break;
-        default:
-            abort();
-    }
+    upload_texture_to_rendering_api(tile);
 }
 
 // Copies src to dst. We do it manually because it's faster than memcpy.
@@ -753,10 +733,21 @@ static void gfx_sp_matrix(uint8_t parameters, const void* addr) {
 }
 
 // SM64 only ever pops 1 matrix at a time, and never 0.
-static void gfx_sp_pop_matrix(uint32_t count) {
-    // If you go below 0, you're already going to get UB, so we might as well not check the range.
-    // rsp.modelview_matrix_current = UNLIKELY(count > rsp.modelview_matrix_current) ? rsp.modelview_matrix_current : count;
-    rsp.modelview_matrix_current -= count;
+static void gfx_sp_pop_matrix(uint32_t count_times_64) {
+    uint32_t count = count_times_64 / 64; (void) count;
+
+    asm ( // 10 instructions, 14 cycles
+        "subs %0, %0, %1, lsr #6  \n\t"
+     // "movvs %0, #0             \n\t" // Detect underflow directly
+        "movcc %0, #0             \n\t" // Detect current < count
+        : "+r" (rsp.modelview_matrix_current) : "r" (count_times_64) : "cc"
+    );
+
+    // if (count >= rsp.modelview_matrix_current) // 11 instrucitons, 16 cycles
+    //     rsp.modelview_matrix_current = 0;
+    // else
+    //     rsp.modelview_matrix_current -= count;
+
     rendering_state.mv_mtx_changed = true;
 }
 
@@ -816,7 +807,7 @@ static void gfx_update_deferred_state()
                 if (rdp.textures_changed[i]) {
                     rdp.textures_changed[i] = false;
                     granular_log_time(6); // gfx_update_deferred_state
-                    upload_texture_to_rendering_api(i);
+                    lookup_or_upload_texture(i);
                 }
 
                 if (rendering_state.textures[i]->sampler_config.all != sampler_config.all) {
@@ -980,7 +971,7 @@ static void gfx_dp_set_tile(uint8_t fmt, uint32_t siz, uint32_t line, uint32_t t
         rdp.texture_tile.siz = siz;
         rdp.texture_tile.cms = cms;
         rdp.texture_tile.cmt = cmt;
-        rdp.texture_tile.line_size_bytes = line * 8;
+        rdp.texture_tile.line_size_bytes = line * 8; // line is 9-bit, * 8 makes it 12-bit
         rdp.textures_changed[0] = true;
         rdp.textures_changed[1] = true;
     }
@@ -1448,9 +1439,9 @@ static void gfx_run_dl(Gfx* cmd) {
                 break;
             case (uint8_t)G_POPMTX:
 #ifdef F3DEX_GBI_2
-                gfx_sp_pop_matrix(cmd->words.w1 / 64);
+                gfx_sp_pop_matrix(cmd->words.w1); // Traditionally w1 / 64 but that's done in the func now
 #else
-                gfx_sp_pop_matrix(1);
+                gfx_sp_pop_matrix(1 * 64);
 #endif
                 break;
             case G_MOVEMEM:

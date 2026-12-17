@@ -99,8 +99,9 @@ void                    gfx_rapi_upload_texture_ia8         (const uint8_t *data
 void                    gfx_rapi_upload_texture_ia16        (const uint8_t *data, int width, int height);                          // Uploads a texture with the given N64 format.
 void                    gfx_rapi_upload_texture_i4          (const uint8_t *data, int width, int height);                          // Uploads a texture with the given N64 format.
 void                    gfx_rapi_upload_texture_i8          (const uint8_t *data, int width, int height);                          // Uploads a texture with the given N64 format.
-void                    gfx_rapi_upload_texture_ci4         (const uint8_t *data, const uint8_t* palette, int width, int height);  // Uploads a texture with the given N64 format.
-void                    gfx_rapi_upload_texture_ci8         (const uint8_t *data, const uint8_t* palette, int width, int height);  // Uploads a texture with the given N64 format.
+void                    gfx_rapi_upload_texture_ci4         (const uint8_t *data, int width, int height, const uint8_t* palette);  // Uploads a texture with the given N64 format.
+void                    gfx_rapi_upload_texture_ci8         (const uint8_t *data, int width, int height, const uint8_t* palette);  // Uploads a texture with the given N64 format.
+void                    gfx_rapi_upload_texture_yuv16       (const uint8_t *data, int width, int height);                          // Uploads a texture with the given N64 format.
 #else
 void                    gfx_rapi_upload_texture             (const uint8_t *rgba32_buf, int width, int height);                    // Uploads a texture with the N64 RGBA8888 format.
 #endif

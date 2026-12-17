@@ -216,7 +216,7 @@ COLD void gfx_rapi_upload_texture_i8(const uint8_t *data, int width, int height)
 
 // Untested because it's unused in SM64
 // The GPU doesn't support palletized textures, so we need to convert.
-COLD void gfx_rapi_upload_texture_ci4(const uint8_t *data, const uint8_t* palette, int width, int height)
+COLD void gfx_rapi_upload_texture_ci4(const uint8_t *data, int width, int height, const uint8_t* palette)
 {
     convert_ci4_to_rgba16((union RGBA16*) tex_conversion_buffer, data, palette, width, height);
     gfx_rapi_upload_texture_rgba16((const uint8_t*) tex_conversion_buffer, width, height);
@@ -224,8 +224,14 @@ COLD void gfx_rapi_upload_texture_ci4(const uint8_t *data, const uint8_t* palett
 
 // Untested because it's unused in SM64
 // The GPU doesn't support palletized textures, so we need to convert.
-COLD void gfx_rapi_upload_texture_ci8(const uint8_t *data, const uint8_t* palette, int width, int height)
+COLD void gfx_rapi_upload_texture_ci8(const uint8_t *data, int width, int height, const uint8_t* palette)
 {
     convert_ci8_to_rgba16((union RGBA16*) tex_conversion_buffer, data, palette, width, height);
     gfx_rapi_upload_texture_rgba16((const uint8_t*) tex_conversion_buffer, width, height);
+}
+
+COLD void gfx_rapi_upload_texture_yuv16(const uint8_t *data, int width, int height)
+{
+    // Not supported, treat it like RGBA16
+    gfx_rapi_upload_texture_rgba16(data, width, height);
 }
