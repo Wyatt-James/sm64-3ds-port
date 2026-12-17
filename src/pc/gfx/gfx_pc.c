@@ -70,8 +70,6 @@ static int flushes[NUM_FLUSH_COUNTERS],              // Read these counters with
 
 #define ARR_INDEX_2D(x_, y_, w_) (x_ + (y_ * w_))
 
-#define MAX_BATCHED_TRIS 512
-#define MAX_BATCHED_VERTS (MAX_BATCHED_TRIS * 3)
 #define MAX_VERTICES 64
 #define MAT_STACK_SIZE 11
 
@@ -272,7 +270,7 @@ static struct RenderingState rendering_state;
 static bool dropped_frame;
 
 // batches incoming G_TRI commands
-static const Vtx* tri_batch[MAX_BATCHED_VERTS] ALIGNED(32);
+static const Vtx* rect_verts[6];
 
 static struct GfxWindowManagerAPI *gfx_wapi;
 
@@ -334,6 +332,13 @@ COLD void gfx_init(struct GfxWindowManagerAPI *wapi, const char *game_name, bool
     rsp.rect_vertices[1].v.ob[2] =
     rsp.rect_vertices[2].v.ob[2] =
     rsp.rect_vertices[3].v.ob[2] = -1;
+    
+    rect_verts[0] = &rsp.rect_vertices[0];
+    rect_verts[1] = &rsp.rect_vertices[1];
+    rect_verts[2] = &rsp.rect_vertices[3];
+    rect_verts[3] = &rsp.rect_vertices[1];
+    rect_verts[4] = &rsp.rect_vertices[2];
+    rect_verts[5] = &rsp.rect_vertices[3];
 
     // Initialize lights to all black
     for (int i = 0; i < MAX_LIGHTS; i++)
@@ -471,7 +476,7 @@ static void gfx_flush(size_t num_tris, UNUSED uint8_t flush_id, bool direct_draw
         gfx_apply_lighting();
         gfx_apply_texgen();
 
-        gfx_rapi_draw_triangles_indirect(tri_batch, num_tris);
+        gfx_rapi_draw_triangles_indirect(rect_verts, num_tris);
     }
 }
 
@@ -1077,13 +1082,6 @@ static void gfx_draw_rectangle(int32_t ulx, int32_t uly, int32_t lrx, int32_t lr
     gfx_set_viewport((union XYWidthHeight) { .width = gfx_current_dimensions.width, .height = gfx_current_dimensions.height });
 
     gfx_update_deferred_state();
-
-    tri_batch[0] = &rsp.rect_vertices[0];
-    tri_batch[1] = &rsp.rect_vertices[1];
-    tri_batch[2] = &rsp.rect_vertices[3];
-    tri_batch[3] = &rsp.rect_vertices[1];
-    tri_batch[4] = &rsp.rect_vertices[2];
-    tri_batch[5] = &rsp.rect_vertices[3];
 
     gfx_flush(2, FLUSH_DRAWRECT, false);
 
