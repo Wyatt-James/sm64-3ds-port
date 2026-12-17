@@ -38,7 +38,6 @@ enum {
     NUM_FLUSH_COUNTERS,   // Number of gfx_flush calls to log.
 };
 
-#define GRANULAR_PROFILING 0 // Enables fine-grained performance profiling of various things.
 #define GRANULAR_FLUSHES   0 // Enables fine-grained profiling of flush hit/avoid rate.
 #define ENABLE_ASSERTIONS  0 // Enables or disables assertions. Leave off for release.
 
