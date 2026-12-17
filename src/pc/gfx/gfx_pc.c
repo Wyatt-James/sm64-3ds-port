@@ -30,21 +30,6 @@
 #include "src/pc/pc_macros.h"
 #include "src/pc/gfx/gfx_3ds_constants.h"
 
-/*
- *   Flush Totals, updated for commmit 634be2132a77c3c3fc04f66b87a2badd4d41e2ca
- *   Measured 1 frame after BoB benchmark, goomba was visible
- *   
- *   Total Flushes: 182
- *   Total Avoids:  195
- *   Grand Total:   377
- * 
- *   id:          0  1   2    3  4   5  6  7  8   9   10 11 12 13 14 15 16 17 18  19  20 21 22  23 24
- *   flushes:   { 1, 0,  1,  96, 0,  7, 0, 0, 0,  4,  54, 0, 0, 0, 0, 0, 0, 0, 0,  0, 12, 1, 1,  5, 0 }
- *   avoids:    { 3, 0,  9,  11, 0, 22, 0, 3, 2, 14,  88, 0, 8, 2, 0, 0, 0, 0, 5, 12,  0, 5, 1,  9, 1 }
- *   subtotals: { 4, 0, 10, 107, 0, 29, 0, 3, 2, 18, 142, 0, 8, 2, 0, 0, 0, 0, 5, 12, 12, 6, 2, 14, 1 }
- */
-
-
 // -------------------- PREPROCESSOR FLAGS --------------------
 
 enum {
@@ -59,14 +44,6 @@ enum {
 
 
 // -------------------- DEBUG MACROS --------------------
-
-#if GRANULAR_PROFILING == 1
-#define granular_log_time(v_)     do { profiler_3ds_log_time(v_); } while (0)
-#define non_granular_log_time(v_) do { } while (0)
-#else
-#define granular_log_time(v_)     do { } while (0)
-#define non_granular_log_time(v_) do { profiler_3ds_log_time(v_); } while (0)
-#endif
 
 #if GRANULAR_FLUSHES == 1
 #define GRANULAR_FLUSH_DO(stmt_) do { stmt_; } while (0)   /* Executes a statement if granular flushes are enabled */
@@ -486,8 +463,6 @@ static void gfx_apply_texgen()
 
 static void gfx_flush(size_t num_tris, UNUSED uint8_t flush_id, bool direct_draw)
 {
-    granular_log_time(0);
-
     GRANULAR_FLUSH_DO(tris_per_flush[flush_id][flushes[flush_id]] += num_tris);
     GRANULAR_FLUSH_DO(flushes[flush_id]++);
     if (direct_draw) {
@@ -499,8 +474,6 @@ static void gfx_flush(size_t num_tris, UNUSED uint8_t flush_id, bool direct_draw
 
         gfx_rapi_draw_triangles_indirect(tri_batch, num_tris);
     }
-
-    granular_log_time(7); // gfx_flush
 }
 
 static void gfx_set_2d(int mode_2d)
@@ -741,23 +714,16 @@ static void gfx_sp_pop_matrix(uint32_t count_times_64) {
 }
 
 static void gfx_sp_vertex(size_t n_vertices, size_t dest_index, const Vtx *vertices) {
-    granular_log_time(0);
-
     // Load each vert pointer
     for (size_t vert = 0, dest = dest_index; vert < n_vertices; vert++, dest++) {
         rsp.loaded_vertices[dest] = &vertices[vert];
     }
-    granular_log_time(5); // Vertex Load
 }
 
 static void gfx_update_deferred_state()
 {
-    granular_log_time(0);
-
     if (rendering_state.cc_id != shader_state.cc_id) {
         rendering_state.cc_id  = shader_state.cc_id;
-
-        granular_log_time(6); // gfx_update_deferred_state
 
         ColorCombiner_t* cc = gfx_rapi_lookup_or_create_color_combiner(shader_state.cc_id);
         gfx_rapi_color_combiner_get_info(cc, &shader_state.num_inputs, shader_state.used_textures.bools);
@@ -766,13 +732,11 @@ static void gfx_update_deferred_state()
 
     if (UNLIKELY(rendering_state.prim_color.u32 != rdp.prim_color.u32)) {
         rendering_state.prim_color.u32           = rdp.prim_color.u32;
-        granular_log_time(6); // gfx_update_deferred_state
         gfx_rapi_set_cc_prim_color(rdp.prim_color.u32);
     }
 
     if (UNLIKELY(rendering_state.env_color.u32 != rdp.env_color.u32)) {
         rendering_state.env_color.u32           = rdp.env_color.u32;
-        granular_log_time(6); // gfx_update_deferred_state
         gfx_rapi_set_cc_env_color(rdp.env_color.u32);
     }
 
@@ -780,13 +744,11 @@ static void gfx_update_deferred_state()
         const bool linear_filter = (rdp.other_mode_h & (3U << G_MDSFT_TEXTFILT)) != G_TF_POINT;
         if (rendering_state.linear_filter != linear_filter) {
             rendering_state.linear_filter  = linear_filter;
-            granular_log_time(6); // gfx_update_deferred_state
             gfx_rapi_set_uv_offset(linear_filter ? 0.5f : 0.0f);
         }
 
         if (rendering_state.texture_settings.u64 != rdp.texture_tile.texture_settings.u64) {
             rendering_state.texture_settings.u64  = rdp.texture_tile.texture_settings.u64;
-            granular_log_time(6); // gfx_update_deferred_state
             gfx_rapi_set_texture_settings(rdp.texture_tile.texture_settings.uls, rdp.texture_tile.texture_settings.ult, rdp.texture_tile.texture_settings.width, rdp.texture_tile.texture_settings.height);
         }
 
@@ -795,13 +757,11 @@ static void gfx_update_deferred_state()
             if (shader_state.used_textures.bools[i]) {
                 if (rdp.textures_changed[i]) {
                     rdp.textures_changed[i] = false;
-                    granular_log_time(6); // gfx_update_deferred_state
                     lookup_or_upload_texture(i);
                 }
 
                 if (rendering_state.textures[i]->sampler_config.all != sampler_config.all) {
                     rendering_state.textures[i]->sampler_config      = sampler_config; // Struct copy
-                    granular_log_time(6); // gfx_update_deferred_state
                     gfx_rapi_set_sampler_parameters(i, linear_filter, rdp.texture_tile.cms, rdp.texture_tile.cmt);
                 }
             }
@@ -814,7 +774,6 @@ static void gfx_update_deferred_state()
     const bool depth_test = (rsp.geometry_mode & G_ZBUFFER) == G_ZBUFFER;
     if (rendering_state.culling_mode != culling_mode) {
         rendering_state.culling_mode  = culling_mode;
-        granular_log_time(6); // gfx_update_deferred_state
         gfx_rapi_set_backface_culling_mode(culling_mode);
     }
 
@@ -822,18 +781,14 @@ static void gfx_update_deferred_state()
     // Handled here to optimize rectangle drawing
     if (rendering_state.depth_test != depth_test) {
         rendering_state.depth_test  = depth_test;
-        granular_log_time(6); // gfx_update_deferred_state
         gfx_rapi_set_depth_test(depth_test);
     }
 
     // Handled here to optimize rectangle drawing
     if (rendering_state.viewport.u64 != rdp.viewport.u64) {
         rendering_state.viewport      = rdp.viewport; // Struct copy
-        granular_log_time(6); // gfx_update_deferred_state
         gfx_rapi_set_viewport(rdp.viewport.x, rdp.viewport.y, rdp.viewport.width, rdp.viewport.height);
     }
-
-    granular_log_time(6); // gfx_update_deferred_state
 }
 
 static void gfx_sp_geometry_mode(uint32_t clear, uint32_t set) {
@@ -1618,9 +1573,9 @@ COLD void gfx_run(Gfx *commands) {
 
     gfx_rapi_start_frame();
 
-    non_granular_log_time(0);
+    profiler_3ds_log_time(0);
     gfx_run_dl(commands);
-    non_granular_log_time(5); // GFX Run Display List
+    profiler_3ds_log_time(5); // GFX Run Display List
 
     gfx_rapi_end_frame();
     gfx_wapi->swap_buffers_begin();
