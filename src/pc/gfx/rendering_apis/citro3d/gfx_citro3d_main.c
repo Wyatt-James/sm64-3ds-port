@@ -117,6 +117,23 @@ static void timeout_hook(UNUSED void* unused)
     }
 }
 
+static void measure_gpu_time(float frame_time_ms)
+{
+    static uint32_t window[128];
+    static uint8_t cur;
+    static uint32_t overall;
+    static float avg;
+    
+    overall -= window[cur];
+    overall += (window[cur] = frame_time_ms * 1000);
+
+    if ((cur % (4 * FRAME_RATE / 30)) == 0)
+        avg = overall / (1000.f * ARRAY_COUNT(window));
+    cur = (cur + 1) % ARRAY_COUNT(window);
+
+    printf("GPU avg %.3fms | %.3fms\n", avg, frame_time_ms);
+}
+
 void gfx_rapi_start_frame(void)
 {
     // if we just enabled or disabled stereo 3D, reinitialize the top screen
@@ -154,7 +171,13 @@ void gfx_rapi_end_frame(void)
     // FrameEnd for 2-queue, FrameBegin for 1-queue.
     lastQueue = COMPLETE;
 
+    // set print repeats 0
+    // set print elements 100000
+    // set max-value-size unlimited
+    // p *prev_cmd_buffer.buf@prev_cmd_buffer.offset
     prev_cmd_buffer = C3D_GetLastGpuCmdBuffer();
+
+    // measure_gpu_time(C3D_GetDrawingTime);
     NOP;
 }
 

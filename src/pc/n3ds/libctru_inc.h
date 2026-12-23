@@ -9,6 +9,7 @@
 // WYATT_TODO move to makefile? Eh probably fine
 #define GPUCMD_DISABLE_BOUNDS_CHECKS
 #define GPUCMD_INLINE_THRESH 6
+#define GPUCMD_ASSUME_WRITES_ALIGNED
 // GPUCMD_ENABLE_ZERO_PADDING Disabled because it's slow
 
 #define u64 __3ds_u64
