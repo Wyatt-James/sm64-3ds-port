@@ -210,6 +210,9 @@ static void internal_citro3d_recalculate_stereo_matrices()
 
 static void draw_triangles_internal(size_t vb_num_verts, size_t num_verts)
 {
+    // Force a flush every drawcall to work around several GPU race conditions.
+    // The extra 3D drawcall doesn't need a flush.
+    GPUCMD_AddWrite(GPUREG_FRAMEBUFFER_FLUSH, 1); 
     gfx_citro3d_update_context(&ctx);
 
     // Draw

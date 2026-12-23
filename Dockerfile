@@ -28,9 +28,9 @@ RUN wget https://github.com/3DSGuy/Project_CTR/releases/download/makerom-v0.17/m
   echo 976c17a78617e157083a8e342836d35c47a45940f9d0209ee8fd210a81ba7bc0  makerom.zip | sha256sum --check
 
 # CREATES citro3d-wyatt-james.zip
-RUN wget https://github.com/Wyatt-James/citro3d/archive/d14ed98cef97ddb494cdaccf31a83c2aa63d5057.zip \
+RUN wget https://github.com/Wyatt-James/citro3d/archive/9848afdd834c80a17cbdfef98694cd99d2201282.zip \
   -O citro3d-wyatt-james.zip && \
-  echo 0aa2fcb8a9d80f72310d5fd321adc92cad1c91bcc6815991fe8d369fffe0fb4e  citro3d-wyatt-james.zip | sha256sum --check
+  echo 712f5327b2265950f85dbdc607fb528a6298855c7e0b0b3fd6cb1581157f755c  citro3d-wyatt-james.zip | sha256sum --check
 
 # CREATES libctru-wyatt-james.zip
 RUN wget https://github.com/Wyatt-James/libctru/archive/fcd787bc5c4c8c58301814407fdac8e6da4e1f06.zip \
