@@ -38,52 +38,12 @@
 
 #define VERTEX_BUFFER_NUM_BYTES (VERTEX_BUFFER_NUM_VERTS * EMU64_STRIDE_UNIT_SIZE) // 1MB
 
-#define OPT_ON 1
-#define OPT_SELECTABLE 2
-#define OPT_OFF 3
-
-#define OPTIMIZATION_SETTING OPT_ON
-
-#if OPTIMIZATION_SETTING == OPT_ON
-#define ENABLE_OPTIMIZATIONS          true  // If disabled, optimizations are forced OFF.
-#define FORCE_OPTIMIZATIONS           true  // If enabled, optimizations are forced ON, unless ENABLE_OPTIMIZATIONS is false.
-
-#elif OPTIMIZATION_SETTING == OPT_SELECTABLE
-#define ENABLE_OPTIMIZATIONS          true  // If disabled, optimizations are forced OFF.
-#define FORCE_OPTIMIZATIONS           false // If enabled, optimizations are forced ON, unless ENABLE_OPTIMIZATIONS is false.
-
-#elif OPTIMIZATION_SETTING == OPT_OFF
-#define ENABLE_OPTIMIZATIONS          false // If disabled, optimizations are forced OFF.
-#define FORCE_OPTIMIZATIONS           false // If enabled, optimizations are forced ON, unless ENABLE_OPTIMIZATIONS is false.
-
-#else
-#error Invalid OPTIMIZATION_SETTING
-#endif
-
 #define CTX_NOTIFY(flag_)   FLAG_SET(ctx.flags, flag_)
 #define CTX_CLEAR(flag_)    FLAG_CLEAR(ctx.flags, flag_)
-#define OPT_ENABLED(flag_)  (ENABLE_OPTIMIZATIONS && ((FORCE_OPTIMIZATIONS) || (flag_))) // Optimization flag. Use: if (OPT_ENABLED(flag)) {fast path} else {slow path}
-#define OPT_DISABLED(flag_) (!OPT_ENABLED(flag_))                                        // Optimization flag. Use: if (OPT_DISABLED(flag)) {slow path} else {fast path}
 
 typedef struct {
     C3D_Mtx model_view, transposed_model_view, game_projection;
 } GameMtxSet;
-
-typedef struct
-{
-    bool consecutive_fog,
-         consecutive_stereo_p_mtx,
-         alpha_test,
-         gpu_textures,
-         viewport_and_scissor,
-         texture_settings_1,
-         texture_settings_2,
-         change_shader_on_cc_change,
-         consecutive_vertex_load_flags,
-         consecutive_color_combiner,
-         consecutive_shader,
-         consecutive_cc_mappings;
-} OptimizationFlags;
 
 // Logs how many drawcalls are rejected to prevent buffer overruns.
 static size_t num_rejected_draw_calls;
@@ -127,7 +87,6 @@ static C3D_Mtx  projection_2d    ALIGNED(32),
                 projection_right ALIGNED(32);
 static GameMtxSet* game_matrix_set;
 
-static OptimizationFlags optimize;
 static RenderContext ctx;
 
 // --------------- Forward Declarations ---------------
@@ -151,7 +110,7 @@ static void internal_citro3d_upload_textures_to_vram();
 // as a bit of an optimization, rather than an external flag.
 static void internal_citro3d_select_shader()
 {
-    if (ctx.flags & CTX_SHADER || OPT_DISABLED(optimize.consecutive_shader))
+    if (ctx.flags & CTX_SHADER)
     {
         Emu64ShaderFeatures shader_features = ctx.color_combiner->shader_features;
         if (ctx.vertex_load_flags.enable_lighting) {
@@ -161,7 +120,7 @@ static void internal_citro3d_select_shader()
         
         ShaderProgram* prg = &shader_program_pool[shader_features >> 1];
 
-        if (ctx.shader_program != prg || OPT_DISABLED(optimize.consecutive_shader))
+        if (ctx.shader_program != prg)
             ctx.shader_program  = prg;
         else
             CTX_CLEAR(CTX_SHADER);
@@ -176,17 +135,16 @@ static void internal_citro3d_select_color_combiner(ColorCombiner* cc)
 
     CTX_NOTIFY(CTX_TEXENV | CTX_SHADER);
 
-    bool cc_mappings_different = cc->cc_mapping_identifier != old->cc_mapping_identifier;
-    if (cc_mappings_different || OPT_DISABLED(optimize.consecutive_cc_mappings))
+    if (cc->cc_mapping_identifier != old->cc_mapping_identifier)
         CTX_NOTIFY(CTX_SHADER_INPUT_MAPPING);
 
-    if (ctx.fog_enabled != cc->cc_features.opt_fog || OPT_DISABLED(optimize.consecutive_fog)) {
+    if (ctx.fog_enabled != cc->cc_features.opt_fog) {
         ctx.fog_enabled  = cc->cc_features.opt_fog;
         CTX_NOTIFY(CTX_FOG);
     }
 
     uint8_t alpha_test = cc->cc_features.opt_texture_edge & cc->cc_features.opt_alpha;
-    if (ctx.alpha_test != alpha_test || OPT_DISABLED(optimize.alpha_test)) {
+    if (ctx.alpha_test != alpha_test) {
         ctx.alpha_test  = alpha_test;
         CTX_NOTIFY(CTX_ALPHA_TEST);
     }
@@ -218,7 +176,7 @@ static void draw_triangles_internal(size_t vb_num_verts, size_t num_verts)
     // Draw
     if (g3dsGfxState.stereo_3d_active)
     {
-        if (recalculate_stereo_matrices || OPT_DISABLED(optimize.consecutive_stereo_p_mtx)) {
+        if (recalculate_stereo_matrices) {
             recalculate_stereo_matrices = false;
             internal_citro3d_recalculate_stereo_matrices();
 
@@ -522,10 +480,8 @@ void gfx_rapi_color_combiner_get_info(ColorCombiner* cc, uint8_t *num_inputs, bo
 
 void gfx_rapi_select_color_combiner(ColorCombiner* new)
 {
-    ColorCombiner* old = ctx.color_combiner;
-
     // Different CC: load the mappings
-    if (new != old || OPT_DISABLED(optimize.consecutive_color_combiner))
+    if (new != ctx.color_combiner)
     { 
         internal_citro3d_select_color_combiner(new);
     }
@@ -625,21 +581,6 @@ COLD static void internal_citro3d_init_rendering_state()
 
     // Needs to be one with a 1:1 scale to match the initializers below.
     old_display_mode = N3DS_DISPLAY_2D_400_240;
-
-    optimize = (OptimizationFlags) {
-        .consecutive_fog               = true,
-        .consecutive_stereo_p_mtx      = true,
-        .alpha_test                    = true,
-        .gpu_textures                  = true,
-        .viewport_and_scissor          = true,
-        .texture_settings_1            = true,
-        .texture_settings_2            = true,
-        .change_shader_on_cc_change    = true,
-        .consecutive_vertex_load_flags = true,
-        .consecutive_color_combiner    = true,
-        .consecutive_shader            = true,
-        .consecutive_cc_mappings       = true,
-    };
 
     ctx = (RenderContext) {
         // These are used directly for GPU initialization, so we set them to real values.
